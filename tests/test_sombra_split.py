@@ -101,16 +101,20 @@ def test_splits_y_sombras_invalidos(versiones, scorecard, error):
         versiones.candidata("pyme", contenido)
 
 
-def test_los_modelos_del_split_tienen_que_tener_los_mismos_ratings(tmp_path, versiones):
+def test_los_modelos_del_split_pueden_tener_escalas_distintas(tmp_path, versiones):
+    """Cada modelo trae su escala; la política tiene que cubrir los ratings de todos los que deciden."""
     shutil.copytree(DIRECTORIO_MODELOS, tmp_path, dirs_exist_ok=True)
     otro = json.loads((tmp_path / V2).read_text())
-    otro["ratings"] = [{"rating": "X", "pd_hasta": 0.5}, {"rating": "Y", "pd_hasta": 1}]
+    otro["ratings"] = ["X", "Y"]
     (tmp_path / V2).write_text(json.dumps(otro))
     datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme")}
     datos["scorecard"] = {"split": [{"modelo": V1, "peso": 1}, {"modelo": V2, "peso": 1}]}
 
-    with pytest.raises(ReglasInvalidas, match="mismos ratings"):
+    with pytest.raises(ReglasInvalidas, match="falta spread para el rating X"):
         reglas_desde_dict(datos, tmp_path)
+
+    datos["politica"]["spread_por_rating"] |= {"X": 5, "Y": 9}
+    assert [r.nombre for r in reglas_desde_dict(datos, tmp_path).ratings] == ["A", "B", "C", "D", "E", "X", "Y"]
 
 
 def test_el_diff_muestra_split_y_sombra(versiones):

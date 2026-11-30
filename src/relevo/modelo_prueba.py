@@ -6,8 +6,9 @@
 **La PD es falsa.** Sale de un hash del CUIT, el período y la versión, alrededor de una
 tasa base por segmento: no mira ningún dato del solicitante. Sirve para probar la
 integración (fuente, snapshot, rating, sombra, split) sin el repositorio del modelo, nunca
-para medir nada. Uno de cada 20 CUIT no tiene datos (404), y los factores SHAP también
-son inventados.
+para medir nada. Uno de cada 20 CUIT no tiene datos (404). El rating sale de cortes fijos sobre
+esa PD, en la escala que publica cada modelo: el de monotributistas usa 9 ratings, para probar
+que Relevo no depende de cuántos tenga. Sin período, usa el mes anterior al de hoy.
 
 No es parte de la app: nadie lo importa salvo los tests.
 """
@@ -17,26 +18,30 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+from datetime import date
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from relevo.fuentes.modelo_ml import periodo_de
 from relevo.reservados import PORCENTAJE_RESERVADO, REGLA
 
 TASA_BASE = {"pyme": 0.035, "monotributista": 0.06}
+# Escalas de rating de prueba: (nombre, pd_hasta). Son del modelo, Relevo no las conoce.
+CINCO = (("A", 0.02), ("B", 0.05), ("C", 0.10), ("D", 0.20), ("E", 1.0))
+NUEVE = tuple(zip("123456789", (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.2, 1.0), strict=True))
 MODELOS = [
-    {"modelo": "pyme-prueba", "version": "1", "segmento": "pyme"},
-    {"modelo": "pyme-prueba", "version": "2", "segmento": "pyme"},
-    {"modelo": "monotributista-prueba", "version": "1", "segmento": "monotributista"},
+    {"modelo": "pyme-prueba", "version": "1", "segmento": "pyme", "escala": CINCO},
+    {"modelo": "pyme-prueba", "version": "2", "segmento": "pyme", "escala": CINCO},
+    {"modelo": "monotributista-prueba", "version": "1", "segmento": "monotributista", "escala": NUEVE},
 ]
-VARIABLES = ("peor_situacion_12m", "deuda_total", "meses_con_deuda", "cantidad_entidades", "antiguedad_deuda_meses")
 
 
 class PedidoPD(BaseModel):
     cuit: str
     segmento: str
-    periodo: int
+    periodo: int | None = None
     modelo: str
     version: str
 
@@ -51,6 +56,10 @@ def pd_falsa(cuit: str, segmento: str, periodo: int, version: str) -> float:
     u = min(max(_azar(cuit, periodo, "pd"), 1e-9), 1 - 1e-9)
     z = math.sqrt(2) * _erfinv(2 * u - 1) + 0.3 * (_azar(cuit, version) - 0.5)
     return round(min(0.95, TASA_BASE.get(segmento, 0.05) * math.exp(0.9 * z - 0.405)), 6)
+
+
+def rating_de(pd: float, escala: tuple[tuple[str, float], ...]) -> str:
+    return next(nombre for nombre, hasta in escala if pd <= hasta)
 
 
 def _erfinv(y: float) -> float:
@@ -70,7 +79,8 @@ def crear_app(modelos: list[dict[str, Any]] | None = None, exclusion: dict[str, 
         return {
             "modelos": [
                 {
-                    **m,
+                    **{k: v for k, v in m.items() if k != "escala"},
+                    "ratings": [nombre for nombre, _ in m.get("escala", CINCO)],
                     "entrenado_en": "2026-11-01",
                     "periodos_entrenamiento": [202401, 202512],
                     **({"exclusion_reservados": exclusion} if exclusion else {}),
@@ -82,28 +92,19 @@ def crear_app(modelos: list[dict[str, Any]] | None = None, exclusion: dict[str, 
 
     @app.post("/v1/pd")
     def pd(pedido: PedidoPD):
-        if not any((m["modelo"], m["version"]) == (pedido.modelo, pedido.version) for m in modelos):
+        servido = next((m for m in modelos if (m["modelo"], m["version"]) == (pedido.modelo, pedido.version)), None)
+        if servido is None:
             raise HTTPException(400, f"no sirvo {pedido.modelo}@{pedido.version}")
         if _azar(pedido.cuit, "sin-datos") < 0.05:
             raise HTTPException(404, "sin datos del CUIT hasta ese período")
-        valor = pd_falsa(pedido.cuit, pedido.segmento, pedido.periodo, pedido.version)
-        factores = sorted(
-            (
-                {
-                    "variable": v,
-                    "valor": round(_azar(pedido.cuit, v) * 10, 1),
-                    "aporte": round(_azar(pedido.cuit, v, "a") - 0.5, 3),
-                }
-                for v in VARIABLES
-            ),
-            key=lambda f: -abs(f["aporte"]),
-        )
+        periodo = pedido.periodo if pedido.periodo is not None else periodo_de(date.today())
+        valor = pd_falsa(pedido.cuit, pedido.segmento, periodo, pedido.version)
         return {
             "pd": valor,
+            "rating": rating_de(valor, servido.get("escala", CINCO)),
             "modelo": pedido.modelo,
             "version": pedido.version,
-            "periodo_datos": pedido.periodo,
-            "factores": factores,
+            "periodo_datos": periodo,
         }
 
     return app

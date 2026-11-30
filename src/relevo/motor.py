@@ -184,9 +184,21 @@ class _Evaluacion:
                 f"scorecard {scorecard.externo.id}: sin PD del modelo ({error})",
             ) from None
         entrada = self._entrada_modelo(scorecard.externo.id, self._fuente)
-        self._paso("scorecard", scorecard.externo.id, "ok", valor=pd, factores=entrada.get("factores") or [])
+        rating = entrada.get("rating")
+        if rating not in {r.nombre for r in scorecard.ratings}:
+            motivo = f"rating {rating!r} fuera de la escala del descriptor"
+            self._paso(
+                "scorecard",
+                scorecard.externo.id,
+                "no evaluable",
+                valor=pd,
+                motivo=motivo,
+                accion=scorecard.si_no_disponible,
+            )
+            raise _Corte(_ACCION_A_VEREDICTO[scorecard.si_no_disponible], f"scorecard {scorecard.externo.id}: {motivo}")
+        self._paso("scorecard", scorecard.externo.id, "ok", valor=pd, rating=rating)
         self.pd = pd
-        self.rating = scorecard.rating_para(pd)
+        self.rating = rating
         self._paso(
             "rating",
             "rating",
@@ -227,13 +239,11 @@ class _Evaluacion:
             raise SinDato(f"{scorecard.externo.id}: sin antecedentes")
         if entrada["estado"] != "disponible":
             raise _NoEvaluable(f"{scorecard.externo.id}: {entrada.get('motivo')}")
-        pd = float(entrada["pd"])
         return {
-            "pd": pd,
-            "rating": scorecard.rating_para(pd),
+            "pd": float(entrada["pd"]),
+            "rating": entrada.get("rating"),
             "modelo": scorecard.modelo,
             "externo": scorecard.externo.id,
-            "factores": entrada.get("factores") or [],
         }
 
     def _sombra_puntos(self, scorecard: Scorecard) -> dict[str, Any]:

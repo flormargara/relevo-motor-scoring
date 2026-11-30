@@ -11,7 +11,7 @@ Relevo lo encuentra en `RELEVO_MODELO_URL`. Si existe `RELEVO_MODELO_TOKEN`, lo 
 ```
 
 - `segmento`: `pyme` o `monotributista`.
-- `periodo` (AAAAMM): **el modelo no puede usar datos posteriores a este período.** Relevo manda el mes anterior a la fecha de evaluación, que es el último de la Central de Deudores. Así una evaluación histórica no ve el futuro.
+- `periodo` (AAAAMM): **opcional.** Si no se manda, el modelo usa el último período disponible. Si se manda, **el modelo no puede usar datos posteriores a este período**. Relevo lo manda en simulaciones y backtests, para que una evaluación histórica no vea el futuro; en evaluaciones en vivo puede omitirlo. En los dos casos la respuesta dice qué período usó (`periodo_datos`), y Relevo lo guarda en el snapshot.
 - `modelo` y `version`: los del descriptor en `modelos/`. Un servicio puede servir varios modelos y versiones a la vez, que es lo que permite tener modelos en sombra y splits.
 
 ### Respuestas
@@ -21,22 +21,19 @@ Relevo lo encuentra en `RELEVO_MODELO_URL`. Si existe `RELEVO_MODELO_TOKEN`, lo 
 ```json
 {
   "pd": 0.034,
+  "rating": "C",
   "modelo": "pyme-gbm",
   "version": "2026.11.1",
-  "periodo_datos": 202604,
-  "factores": [
-    {"variable": "peor_situacion_12m", "valor": 2, "aporte": 0.81},
-    {"variable": "antiguedad_deuda_meses", "valor": 40, "aporte": -0.35}
-  ]
+  "periodo_datos": 202604
 }
 ```
 
 - **`pd`** es la probabilidad de default a 12 meses, entre 0 y 1. Default es lo mismo que en el scorecard y en el monitoreo: 90 días de mora o más dentro de los primeros 12 meses.
-- **`periodo_datos`** es el último período que usó el modelo. No puede ser posterior a `periodo`.
-- **`factores`** son opcionales: los valores SHAP de la predicción, ordenados por `|aporte|` de mayor a menor, como mucho 10.
-  - `aporte` va en la escala del modelo (log-odds). Positivo sube la PD.
-  - `valor` es el valor de la variable para ese solicitante.
-  - El agente de informe los usa para explicar el caso.
+- **`rating`** es el rating que asigna el modelo, siempre presente. Puede tener cualquier escala (5, 9 u otra); el modelo declara la suya en `GET /v1/modelos`. Relevo no lo recalcula con la PD: la política decide cómo usarlo. Si llega un rating que no está en la escala del descriptor, Relevo lo trata como sin PD y aplica `si_no_disponible`.
+- **`periodo_datos`** es el último período que usó el modelo. No puede ser posterior a `periodo`, si se mandó.
+- **`modelo` y `version`** dicen qué modelo y versión respondieron.
+
+El contrato no devuelve factores explicativos. Si el informe del caso los necesita, van en un endpoint aparte, a definir.
 
 **404**: el modelo no tiene datos del CUIT hasta ese período. Relevo lo toma como **sin antecedentes**, que es un dato y no una falla (ADR 0003).
 
@@ -53,6 +50,7 @@ Relevo lo encuentra en `RELEVO_MODELO_URL`. Si existe `RELEVO_MODELO_TOKEN`, lo 
       "modelo": "pyme-gbm",
       "version": "2026.11.1",
       "segmento": "pyme",
+      "ratings": ["A", "B", "C", "D", "E"],
       "entrenado_en": "2026-11-10",
       "periodos_entrenamiento": [202401, 202512],
       "exclusion_reservados": {"regla": "md5-8hex-mod100", "porcentaje": 5},
@@ -64,11 +62,12 @@ Relevo lo encuentra en `RELEVO_MODELO_URL`. Si existe `RELEVO_MODELO_TOKEN`, lo 
 
 **`exclusion_reservados`** es obligatorio: declara que el entrenamiento excluyó los CUIT reservados para la demo (ADR 0009), con la misma regla y el mismo porcentaje que `relevo.reservados`.
 
-Backoffice muestra un aviso en tres casos:
+Backoffice muestra un aviso en cuatro casos:
 
 - La versión que usan las reglas no está publicada en el servicio.
 - La versión no declara la exclusión.
 - La versión declara otra regla u otro porcentaje.
+- La versión publica una escala de `ratings` distinta de la del descriptor.
 
 Para excluirlos en SQL (duckdb), usá `relevo.reservados.sql_reservado()`:
 
@@ -83,15 +82,11 @@ WHERE NOT (('0x' || left(md5(CAST(cuit AS VARCHAR)), 8))::UBIGINT % 100 < 5)
   "tipo": "externo",
   "modelo": "pyme-gbm",
   "version": "2026.11.1",
-  "ratings": [
-    {"rating": "A", "pd_hasta": 0.02},
-    {"rating": "B", "pd_hasta": 0.05},
-    {"rating": "C", "pd_hasta": 0.10},
-    {"rating": "D", "pd_hasta": 0.20},
-    {"rating": "E", "pd_hasta": 1}
-  ]
+  "ratings": ["A", "B", "C", "D", "E"]
 }
 ```
+
+`ratings` es la escala del modelo: solo los nombres, en orden. La política la necesita para fijar la decisión y el spread de cada rating. Los cortes no están en el descriptor: el rating lo asigna el modelo y llega en la respuesta.
 
 Relevo hace un `POST /v1/pd` por cada modelo que nombran las reglas: el que decide, los del split y los de sombra. Si un modelo falla y otro responde, la falla queda anotada solo para ese modelo.
 
@@ -109,4 +104,4 @@ scorecard:
   si_no_disponible: derivar
 ```
 
-Los modelos del split tienen que tener los mismos ratings, porque la política decide por rating. Los de sombra pueden tener otros.
+Cada modelo devuelve su propio rating, y los del split pueden tener escalas distintas: la política tiene que fijar la decisión y el spread de los ratings de todos.

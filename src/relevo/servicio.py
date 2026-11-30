@@ -33,7 +33,7 @@ from relevo.dominio import Solicitud
 from relevo.fuentes import AdapterFuente, modelo_ml
 from relevo.fuentes.documentos import variables_documentos
 from relevo.fuentes.identidad import IdentidadDeclarada
-from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML, periodo_de
+from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_MODELOS, DIRECTORIO_REGLAS, Reglas, ReglasInvalidas
 from relevo.repositorio import AlmacenSqlite, EvaluacionGuardada, Repositorio, SolicitudGuardada
@@ -318,8 +318,7 @@ class Servicio:
                 self._http(),
                 self.conexion_modelo,
                 [(m.modelo, m.version) for m in reglas.modelos_externos],
-                guardada.solicitud.segmento,
-                periodo_de(self.ahora_fecha()),
+                guardada.solicitud.segmento,  # sin período: el modelo usa el último disponible
             )
         consultor = ConsultorReal(
             identificacion=guardada.solicitud.cuit,
@@ -396,14 +395,18 @@ class Servicio:
             if nombre and archivo.is_file():
                 descriptor = json.loads(archivo.read_text(encoding="utf-8"))
                 if descriptor.get("tipo") == "externo":
-                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = nombre
+                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = descriptor.get("ratings")
         if not externos:
             return []
         try:
             publicados = modelo_ml.metadata(self._http(), self.conexion_modelo)
         except modelo_ml.ModeloSinConexion as error:
             return [str(error)]
-        return [aviso for modelo, version in externos for aviso in modelo_ml.verificar(publicados, modelo, version)]
+        return [
+            aviso
+            for (modelo, version), ratings in externos.items()
+            for aviso in modelo_ml.verificar(publicados, modelo, version, ratings)
+        ]
 
     def texto_reglas(self, flujo: str) -> tuple[Reglas, str, dict[str, Any] | None]:
         """Reglas vigentes, su YAML tal cual y las métricas del modelo del scorecard."""

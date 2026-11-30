@@ -15,7 +15,7 @@ from relevo.dominio import Veredicto
 from relevo.fuentes import FuenteCaida
 from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML, metadata, periodo_de, verificar
 from relevo.identificacion import es_valido
-from relevo.modelo_prueba import _azar, crear_app
+from relevo.modelo_prueba import CINCO, _azar, crear_app, rating_de
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_REGLAS, ReglasInvalidas
 from relevo.repositorio import Repositorio
@@ -35,7 +35,7 @@ def http():
     return TestClient(crear_app())
 
 
-def _adapter(http, *versiones, periodo=202605, url=URL):
+def _adapter(http, *versiones, periodo: int | None = 202605, url=URL):
     return ModeloML(http, ConexionModelo(url), [("pyme-prueba", v) for v in versiones or ("1",)], "pyme", periodo)
 
 
@@ -44,8 +44,10 @@ def _modelos(entradas):
     return Disponible({"modelos": entradas})
 
 
-def _ok(pd, version="1", factores=()):
-    return {"estado": "disponible", "pd": pd, "version": f"pyme-prueba@{version}", "factores": list(factores)}
+def _ok(pd, version="1", rating=None):
+    """Una respuesta del modelo; el rating, si no se da, sale de la escala A-E de los modelos de prueba."""
+    rating = rating if rating is not None else rating_de(pd, CINCO)
+    return {"estado": "disponible", "pd": pd, "rating": rating, "version": f"pyme-prueba@{version}"}
 
 
 def _consultar(adapter, cuit=CUIT_CON_DATOS):
@@ -60,17 +62,31 @@ def test_periodo_es_el_mes_anterior_a_la_evaluacion():
     assert periodo_de(date(2026, 1, 31)) == 202512
 
 
-def test_la_fuente_trae_pd_version_y_factores(http):
+def test_la_fuente_trae_pd_rating_version_y_periodo(http):
     resultado = _consultar(_adapter(http))
 
     assert isinstance(resultado, Disponible)
     entrada = resultado.variables["modelos"]["pyme-prueba@1"]
     assert entrada["estado"] == "disponible" and 0 < entrada["pd"] < 1
+    assert entrada["rating"] == rating_de(entrada["pd"], CINCO)
     assert entrada["version"] == "pyme-prueba@1" and entrada["periodo_datos"] == 202605
-    factores = entrada["factores"]
-    assert factores and [abs(f["aporte"]) for f in factores] == sorted(
-        (abs(f["aporte"]) for f in factores), reverse=True
-    )
+    assert "factores" not in entrada
+
+
+def test_sin_periodo_el_modelo_usa_el_ultimo_disponible(http):
+    (respuesta,) = _adapter(http, periodo=None).consultar(CUIT_CON_DATOS, timeout=5)["respuestas"]
+
+    assert "periodo" not in respuesta["pedido"]
+    entrada = _adapter(http, periodo=None).traducir({"respuestas": [respuesta]}).variables["modelos"]["pyme-prueba@1"]
+    assert entrada["periodo_datos"] == periodo_de(date.today())
+
+
+def test_el_rating_puede_tener_cualquier_escala(http):
+    adapter = ModeloML(http, ConexionModelo(URL), [("monotributista-prueba", "1")], "monotributista", 202605)
+
+    entrada = _consultar(adapter).variables["modelos"]["monotributista-prueba@1"]
+
+    assert entrada["rating"] in "123456789"
 
 
 def test_una_consulta_trae_todos_los_modelos(http):
@@ -127,10 +143,15 @@ def test_5xx_y_timeout_se_reintentan():
 @pytest.mark.parametrize(
     "cuerpo, motivo",
     [
-        ({"modelo": "pyme-prueba", "version": "1", "periodo_datos": 202605}, "falta la pd"),
-        ({"pd": 1.4, "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202605}, "fuera de [0, 1]"),
-        ({"pd": 0.1, "modelo": "otro", "version": "1", "periodo_datos": 202605}, "respondió otro@1"),
-        ({"pd": 0.1, "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202606}, "posteriores al período"),
+        ({"rating": "C", "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202605}, "falta la pd"),
+        ({"pd": 1.4, "rating": "E", "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202605}, "fuera de"),
+        ({"pd": 0.1, "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202605}, "falta el rating"),
+        ({"pd": 0.1, "rating": "C", "modelo": "otro", "version": "1", "periodo_datos": 202605}, "respondió otro@1"),
+        ({"pd": 0.1, "rating": "C", "modelo": "pyme-prueba", "version": "1"}, "falta el periodo_datos"),
+        (
+            {"pd": 0.1, "rating": "C", "modelo": "pyme-prueba", "version": "1", "periodo_datos": 202606},
+            "posteriores al período",
+        ),
     ],
 )
 def test_respuestas_fuera_de_contrato(cuerpo, motivo):
@@ -200,17 +221,44 @@ def test_con_modelo_externo_no_se_puede_seguir_sin_pd(versiones):
         _con_modelo(versiones, si_no_disponible="continuar")
 
 
-def test_el_motor_usa_la_pd_del_modelo(versiones):
-    factores = [{"variable": "peor_situacion_12m", "valor": 1, "aporte": -0.4}]
-    consultor = armar_consultor(BASE_PYME, modelo_ml=_modelos({"pyme-prueba@1": _ok(0.07, factores=factores)}))
+def test_el_motor_usa_la_pd_y_el_rating_del_modelo(versiones):
+    # el rating lo asigna el modelo: el motor no lo recalcula con la PD
+    consultor = armar_consultor(BASE_PYME, modelo_ml=_modelos({"pyme-prueba@1": _ok(0.07, rating="B")}))
 
     evaluacion = evaluar(solicitud_pyme(), _con_modelo(versiones), consultor)
 
-    assert (evaluacion.pd, evaluacion.rating, evaluacion.puntos) == (0.07, "C", None)
+    assert (evaluacion.pd, evaluacion.rating, evaluacion.puntos) == (0.07, "B", None)
     paso = next(p for p in evaluacion.traza if p.etapa == "scorecard")
-    assert (paso.regla, paso.resultado, paso.detalle["factores"]) == ("pyme-prueba@1", "ok", factores)
+    assert (paso.regla, paso.resultado, paso.detalle["rating"]) == ("pyme-prueba@1", "ok", "B")
     rating = next(p for p in evaluacion.traza if p.etapa == "rating")
     assert rating.detalle["externo"] == "pyme-prueba@1"
+
+
+@pytest.mark.parametrize("accion, veredicto", [("derivar", Veredicto.DERIVAR), ("rechazar", Veredicto.RECHAZADO)])
+def test_un_rating_fuera_de_la_escala_no_se_usa(versiones, accion, veredicto):
+    consultor = armar_consultor(BASE_PYME, modelo_ml=_modelos({"pyme-prueba@1": _ok(0.07, rating="Z")}))
+
+    evaluacion = evaluar(solicitud_pyme(), _con_modelo(versiones, si_no_disponible=accion), consultor)
+
+    assert evaluacion.veredicto is veredicto and evaluacion.rating is None and evaluacion.oferta is None
+    assert any("rating 'Z' fuera de la escala" in m for m in evaluacion.motivos)
+
+
+def test_el_descriptor_externo_tiene_solo_los_nombres_de_los_ratings(tmp_path, versiones):
+    import json
+    import shutil
+
+    from relevo.reglas import DIRECTORIO_MODELOS, reglas_desde_dict
+
+    shutil.copytree(DIRECTORIO_MODELOS, tmp_path, dirs_exist_ok=True)
+    descriptor = json.loads((tmp_path / "pyme-prueba.v1.json").read_text())
+    descriptor["ratings"] = [{"rating": "A", "pd_hasta": 0.5}, {"rating": "B", "pd_hasta": 1}]
+    (tmp_path / "pyme-prueba.v1.json").write_text(json.dumps(descriptor))
+    datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme")}
+    datos["scorecard"] = {"modelo": "pyme-prueba.v1.json", "si_no_disponible": "derivar"}
+
+    with pytest.raises(ReglasInvalidas, match="solo nombres"):
+        reglas_desde_dict(datos, tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -254,15 +302,17 @@ def _servicio(http, url=URL):
     return servicio
 
 
-def test_el_servicio_consulta_el_modelo_con_el_periodo_anterior(http):
+def test_el_servicio_pide_el_ultimo_periodo_y_guarda_el_que_uso(http):
     servicio = _servicio(http)
     id = servicio.alta(CUIT_CON_DATOS, "pyme", 10_000_000, 12, {"ventas_anuales": 240_000_000})
 
     evaluacion = servicio.repositorio.evaluacion(servicio.evaluar(id)).evaluacion
 
-    assert evaluacion.version_reglas == "pyme.v4" and evaluacion.pd is not None
+    assert evaluacion.version_reglas == "pyme.v4" and evaluacion.pd is not None and evaluacion.rating in "ABCDE"
     snapshot = next(s for s in evaluacion.snapshots if s.fuente == "modelo_ml")
-    assert snapshot.crudo["respuestas"][0]["pedido"]["periodo"] == 202605
+    (respuesta,) = snapshot.crudo["respuestas"]
+    assert "periodo" not in respuesta["pedido"]
+    assert respuesta["body"]["periodo_datos"] == periodo_de(date.today())
 
 
 def test_avisos_del_modelo_en_backoffice(http):
@@ -271,6 +321,23 @@ def test_avisos_del_modelo_en_backoffice(http):
         "pyme-prueba@1 no declara que excluyó los CUIT reservados para la demo (ADR 0009)"
     ]
     assert "RELEVO_MODELO_URL" in _servicio(http, url=None).avisos_modelo("pyme")[0]
+
+
+def test_aviso_si_el_servicio_publica_otra_escala_de_ratings():
+    publicados = [
+        {
+            "modelo": "m",
+            "version": "1",
+            "ratings": ["1", "2", "3"],
+            "exclusion_reservados": {"regla": "md5-8hex-mod100", "porcentaje": 5},
+        }
+    ]
+
+    assert verificar(publicados, "m", "1", ["1", "2", "3"]) == []
+    assert verificar(publicados, "m", "1") == []
+    assert verificar(publicados, "m", "1", ["A", "B"]) == [
+        "m@1 publica los ratings 1, 2, 3 y el descriptor declara A, B"
+    ]
 
 
 def test_sin_modelo_externo_no_hay_avisos_ni_consulta(http):
