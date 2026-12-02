@@ -35,7 +35,8 @@ TASA_BASE = {"pyme": 0.035, "monotributista": 0.06}
 # Escalas de rating de prueba: (nombre, pd_hasta). Son del modelo, Relevo no las conoce.
 CINCO = (("A", 0.02), ("B", 0.05), ("C", 0.10), ("D", 0.20), ("E", 1.0))
 NUEVE = tuple(zip("123456789", (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.2, 1.0), strict=True))
-# A–I por PD a 6 meses; X no sale de un corte: es el CUIT que el modelo no pudo ubicar.
+# A–I por PD a 6 meses. X no sale de un corte: es un CUIT en situación 3 o peor o fallecido (pd 1.0).
+# Este servidor de prueba no lo devuelve nunca; X se prueba contra el servicio real.
 CENDEU = (
     *zip("ABCDEFGHI", (0.003, 0.006, 0.01, 0.015, 0.025, 0.04, 0.07, 0.12, 1.0), strict=True),
     ("X", None),

@@ -496,7 +496,7 @@ def test_el_chat_responde_con_el_monitoreo(cliente):
 
 
 def test_el_chat_simula_y_guarda_el_borrador(cliente):
-    todos = ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
+    todos = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "X"]
     cambios = [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": todos}]
     plan = json.dumps({"analisis": "simulacion", "flujo": "pyme", "origen": "cambios", "cambios": cambios})
     http, servicio = cliente(agente=ClaudeFalso(f"Este es el pedido:\n{plan}", "No aprobarías a nadie."))

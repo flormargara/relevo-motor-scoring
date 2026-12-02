@@ -51,7 +51,7 @@ def test_con_las_mismas_reglas_reproduce_las_evaluaciones(versiones):
 def test_rechazar_un_rating_saca_sus_aprobadas(versiones):
     caso = _caso(versiones, "a")
     rating = caso.evaluacion.rating
-    rechazar = sorted({rating, "H", "I"})
+    rechazar = sorted({rating, "H", "I", "X"})
 
     simulacion = _simular(versiones, [caso], [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": rechazar}])
 
@@ -65,7 +65,7 @@ def test_los_que_salen_traen_su_default_real(versiones):
     casos = [_caso(versiones, f"s{i}") for i in range(40)]
     otorgadas = [_otorgada(f"s{i}", casos[0].evaluacion.rating, casos[0].evaluacion.pd) for i in range(40)]
     registros = [_registro(f"s{i}", 8, {6: 90} if i < 4 else None) for i in range(40)]
-    rechazar = sorted({casos[0].evaluacion.rating, "H", "I"})
+    rechazar = sorted({casos[0].evaluacion.rating, "H", "I", "X"})
 
     simulacion = _simular(
         versiones,

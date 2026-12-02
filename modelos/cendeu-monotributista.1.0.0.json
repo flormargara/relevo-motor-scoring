@@ -1,0 +1,19 @@
+{
+  "tipo": "externo",
+  "modelo": "cendeu-monotributista",
+  "version": "1.0.0",
+  "horizonte_meses": 6,
+  "descripcion": "Modelo de ML cendeu-monotributista, servido por el repositorio del modelo (ADR 0010). La PD es a 6 meses (horizonte_meses), entrenada sobre la población de la Central de Deudores, no sobre los solicitantes de Relevo. La escala de ratings tiene que ser la misma, y en el mismo orden, que publica GET /v1/modelos.",
+  "ratings": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "X"
+  ]
+}
