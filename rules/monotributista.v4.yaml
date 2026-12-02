@@ -1,5 +1,5 @@
 # Reglas del segmento Monotributista (persona humana con actividad), versión 4: decide el modelo de ML cendeu-monotributista 1.0.0.
-# Killers iguales a la v3. Cambia: X (en mora o fallecido) pasa de derivar a rechazar. El scorecard monotributista.v2.json queda en sombra: se calcula y se guarda en la traza, sin decidir (ADR 0010).
+# Killers iguales a la v3. Cambia: X (en mora o fallecido) pasa de derivar a rechazar. Control (ADR 0010): el scorecard monotributista.v2.json decide el 10 % con su política de la v3 (politica_por_modelo).
 # Ver los comentarios de pyme.v1.yaml para el formato.
 
 flujo: monotributista
@@ -52,21 +52,57 @@ derivaciones:
     condicion: documentos.confianza_minima < 0.8
 
 scorecard:
-  modelo: cendeu-monotributista.1.0.0.json   # PD a 6 meses, escala A–I y X
-  sombra: [monotributista.v2.json]   # el scorecard anterior, para comparar; no decide
-  si_no_disponible: derivar   # sin PD del modelo (servicio caído, CUIT sin datos) la ve un analista
+  # Control (ADR 0010): 90 % con el modelo de la Central, 10 % con el scorecard vigente.
+  split:
+    - modelo: cendeu-monotributista.1.0.0.json
+      peso: 90
+    - modelo: monotributista.v2.json   # scorecard vigente; decide con su política (politica_por_modelo)
+      peso: 10
+  semilla: control-cendeu-v4-monotributista   # fija: un CUIT cae siempre en el mismo brazo
+  si_no_disponible: derivar   # sin PD del modelo de la Central se deriva el 90 %; el 10 % de control sigue decidiendo (decisión de 2026-12-02)
+
+# Política del scorecard del control: la de la v3, sin cambios (decisión y spreads por rating propios).
+politica_por_modelo:
+  monotributista.v2.json:
+    rechazar_ratings: [E]
+    derivar_ratings: []
+    tasa_base: badlar.tasa
+    spread_por_rating: {A: 8, B: 12, C: 18, D: 25}
+    capacidad_pago:
+      tipo: cuota_ingreso
+      categoria: arca.categoria_monotributo       # padrón de ARCA; ya no sale de la constancia
+      relacion_cuota_ingreso: 0.30     # la cuota no supera el 30 % del ingreso mensual estimado
+      # Ingreso anual de referencia por categoría.
+      # PROVISORIOS: reemplazar por los topes vigentes de ARCA antes de la demo.
+      # Si ARCA no informa categoría (p. ej. responsable inscripto), la capacidad de pago no es evaluable y deriva.
+      ingreso_anual_por_categoria:
+        A: 8000000
+        B: 12000000
+        C: 17000000
+        D: 21000000
+        E: 26000000
+        F: 32000000
+        G: 38000000
+        H: 58000000
+        I: 65000000
+        J: 75000000
+        K: 90000000
+    monto_minimo: 300000
+    redondeo_monto: 1000
+    plazo_meses: {minimo: 3, maximo: 24}
+    si_no_disponible: derivar
 
 politica:
-  # PROVISORIA: cortes y spreads puestos a mano para la escala A–I, X del modelo de la Central
-  # (PD a 6 meses). Los fija el dueño de la política con la tabla por segmento y rating del
-  # repositorio del modelo (participación, PD media, malos a 6 meses y curva de corte), y queda
-  # registrado quién los fijó y con qué evidencia. X es un CUIT que ya está en mora de más de 90 días
-  # (situación 3 o peor en alguna entidad) o figura como fallecido: el evento que se predice ya ocurrió,
-  # así que se rechaza y no tiene spread. No es "el modelo no pudo ubicarlo" (eso es 404, sin antecedentes).
-  rechazar_ratings: [H, I, X]
+  # CORTE fijado por Florencia Margara (dueño de la política), 2026-12-02, criterio: corte hasta E,
+  # con mora máxima de aprobados ≈2,5% (malos observados 6m de A–E: 2,29%; aprobación sobre la Central:
+  # 73,2%). Evidencia: reportes/politica_por_rating.md del repo del modelo, cohorte 202603.
+  # Rechazar F, G, H, I y X. X es un CUIT que ya está en mora de más de 90 días (situación 3 o peor en
+  # alguna entidad) o figura como fallecido; no tiene spread. No es "el modelo no pudo ubicarlo" (eso es 404).
+  # SPREADS: calculados con config/politica_spreads.yaml (pérdida esperada + costos + margen); parámetros confirmados por Florencia Margara, 2026-12-02.
+  rechazar_ratings: [F, G, H, I, X]
   derivar_ratings: []
   tasa_base: badlar.tasa
-  spread_por_rating: {A: 7, B: 9, C: 12, D: 15, E: 19, F: 23, G: 28}
+  spread_por_rating: {A: 4.9, B: 5.2, C: 5.9, D: 7.4, E: 10}
   capacidad_pago:
     tipo: cuota_ingreso
     categoria: arca.categoria_monotributo       # padrón de ARCA; ya no sale de la constancia

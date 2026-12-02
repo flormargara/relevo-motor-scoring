@@ -166,6 +166,9 @@ class Reglas:
     split: tuple[Brazo, ...] = ()  # varios modelos que se reparten las solicitudes
     sombra: tuple[Scorecard, ...] = ()  # se calculan y se guardan, no deciden
     semilla: str = ""  # del reparto del split
+    # Política propia de un modelo que decide (p. ej. el scorecard del split, que conserva la v3).
+    # Si el modelo no tiene bloque, aplica `politica`.
+    politicas_por_modelo: tuple[tuple[str, Politica], ...] = ()
 
     @property
     def id(self) -> str:
@@ -175,6 +178,10 @@ class Reglas:
     def decisores(self) -> tuple[Scorecard, ...]:
         """Los modelos que pueden decidir: los del split, o el scorecard."""
         return tuple(b.scorecard for b in self.split) or (self.scorecard,)
+
+    def politica_para(self, decisor: Scorecard) -> Politica:
+        """La política que aplica al modelo que decidió para un solicitante."""
+        return dict(self.politicas_por_modelo).get(decisor.modelo, self.politica)
 
     @property
     def modelos_externos(self) -> tuple[ModeloExterno, ...]:
@@ -281,7 +288,24 @@ def reglas_desde_dict(datos: Any, directorio_modelos: Path = DIRECTORIO_MODELOS)
         split=split,
         sombra=sombra,
         semilla=semilla,
+        politicas_por_modelo=_politicas_por_modelo(
+            d.dict("politica_por_modelo") if "politica_por_modelo" in d.datos else {}, decisores or (scorecard,)
+        ),
     )
+
+
+def _politicas_por_modelo(datos: dict, decisores: tuple[Scorecard, ...]) -> tuple[tuple[str, Politica], ...]:
+    """Una política por modelo que decide, con los ratings de ese modelo (no los de la unión del split)."""
+    por_modelo = {s.modelo: s for s in decisores}
+    resultado = []
+    for nombre, bloque in datos.items():
+        if nombre not in por_modelo:
+            raise ReglasInvalidas(f"politica_por_modelo: {nombre!r} no es un modelo que decide en este flujo")
+        if not isinstance(bloque, dict):
+            raise ReglasInvalidas(f"politica_por_modelo.{nombre}: tiene que ser un mapa con la política")
+        ratings = tuple(r.nombre for r in por_modelo[nombre].ratings)
+        resultado.append((nombre, _politica(bloque, ratings)))
+    return tuple(resultado)
 
 
 _FALTA = object()

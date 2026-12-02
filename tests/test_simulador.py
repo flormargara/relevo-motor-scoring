@@ -51,7 +51,7 @@ def test_con_las_mismas_reglas_reproduce_las_evaluaciones(versiones):
 def test_rechazar_un_rating_saca_sus_aprobadas(versiones):
     caso = _caso(versiones, "a")
     rating = caso.evaluacion.rating
-    rechazar = sorted({rating, "H", "I", "X"})
+    rechazar = sorted({rating, "F", "G", "H", "I", "X"})
 
     simulacion = _simular(versiones, [caso], [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": rechazar}])
 
@@ -65,7 +65,7 @@ def test_los_que_salen_traen_su_default_real(versiones):
     casos = [_caso(versiones, f"s{i}") for i in range(40)]
     otorgadas = [_otorgada(f"s{i}", casos[0].evaluacion.rating, casos[0].evaluacion.pd) for i in range(40)]
     registros = [_registro(f"s{i}", 8, {6: 90} if i < 4 else None) for i in range(40)]
-    rechazar = sorted({casos[0].evaluacion.rating, "H", "I", "X"})
+    rechazar = sorted({casos[0].evaluacion.rating, "F", "G", "H", "I", "X"})
 
     simulacion = _simular(
         versiones,
@@ -197,11 +197,11 @@ def test_el_repositorio_da_la_ultima_evaluacion_de_cada_solicitud(tmp_path, vers
 
 
 def test_una_fuente_que_pide_solo_la_sombra_no_deja_la_solicitud_afuera(versiones):
-    """En la v4 el bureau (pago) lo pide solo el scorecard en sombra, y no se consulta."""
+    """En la v4 el bureau (pago) lo pide el scorecard del control (10 %) cuando le toca decidir: sin ese dato, no evaluable."""
     caso = _caso(versiones, "a")
     snapshots = tuple(s for s in caso.evaluacion.snapshots if s.fuente != "bureau")
     caso = replace(caso, evaluacion=replace(caso.evaluacion, snapshots=snapshots))
 
     simulacion = _simular(versiones, [caso])
 
-    assert simulacion.no_evaluables == {} and simulacion.vigente.evaluadas == 1
+    assert simulacion.no_evaluables == {"bureau": 1} and simulacion.vigente.evaluadas == 0

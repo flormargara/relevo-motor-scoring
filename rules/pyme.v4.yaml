@@ -1,5 +1,5 @@
 # Reglas del segmento PyME (persona jurídica), versión 4: decide el modelo de ML cendeu-pyme 1.0.0.
-# Killers iguales a la v3. Cambia: X (en mora o fallecido) pasa de derivar a rechazar. El scorecard pyme.v2.json queda en sombra: se calcula y se guarda en la traza, sin decidir (ADR 0010).
+# Killers iguales a la v3. Cambia: X (en mora o fallecido) pasa de derivar a rechazar. Control (ADR 0010): el scorecard pyme.v2.json decide el 10 % con su política de la v3 (politica_por_modelo).
 # Las condiciones usan el lenguaje acotado de relevo.condiciones: `fuente.variable`,
 # comparaciones, and/or/not, + - * / y listas de constantes.
 # `si_no_disponible`: continuar (default) | derivar | rechazar. Ver ADR 0006.
@@ -54,21 +54,42 @@ derivaciones:
     condicion: documentos.confianza_minima < 0.8
 
 scorecard:
-  modelo: cendeu-pyme.1.0.0.json   # PD a 6 meses, escala A–I y X
-  sombra: [pyme.v2.json]   # el scorecard anterior, para comparar; no decide
-  si_no_disponible: derivar   # sin PD del modelo (servicio caído, CUIT sin datos) la ve un analista
+  # Control (ADR 0010): 90 % con el modelo de la Central, 10 % con el scorecard vigente.
+  split:
+    - modelo: cendeu-pyme.1.0.0.json
+      peso: 90
+    - modelo: pyme.v2.json   # scorecard vigente; decide con su política (politica_por_modelo)
+      peso: 10
+  semilla: control-cendeu-v4-pyme   # fija: un CUIT cae siempre en el mismo brazo
+  si_no_disponible: derivar   # sin PD del modelo de la Central se deriva el 90 %; el 10 % de control sigue decidiendo (decisión de 2026-12-02)
+
+# Política del scorecard del control: la de la v3, sin cambios (decisión y spreads por rating propios).
+politica_por_modelo:
+  pyme.v2.json:
+    rechazar_ratings: [E]
+    derivar_ratings: []
+    tasa_base: badlar.tasa            # TNA en %
+    spread_por_rating: {A: 6, B: 10, C: 15, D: 22}   # puntos porcentuales de TNA
+    capacidad_pago:
+      tipo: porcentaje_ventas
+      ventas_anuales: documentos.ventas_anuales
+      porcentaje_cuota: 0.10           # la cuota no supera el 10 % de las ventas mensuales
+    monto_minimo: 1000000
+    redondeo_monto: 1000
+    plazo_meses: {minimo: 6, maximo: 36}
+    si_no_disponible: derivar
 
 politica:
-  # PROVISORIA: cortes y spreads puestos a mano para la escala A–I, X del modelo de la Central
-  # (PD a 6 meses). Los fija el dueño de la política con la tabla por segmento y rating del
-  # repositorio del modelo (participación, PD media, malos a 6 meses y curva de corte), y queda
-  # registrado quién los fijó y con qué evidencia. X es un CUIT que ya está en mora de más de 90 días
-  # (situación 3 o peor en alguna entidad) o figura como fallecido: el evento que se predice ya ocurrió,
-  # así que se rechaza y no tiene spread. No es "el modelo no pudo ubicarlo" (eso es 404, sin antecedentes).
-  rechazar_ratings: [H, I, X]
+  # CORTE fijado por Florencia Margara (dueño de la política), 2026-12-02, criterio: corte hasta E,
+  # con mora máxima de aprobados ≈3% (malos observados 6m de A–E: 2,65%; aprobación sobre la Central:
+  # 81,5%). Evidencia: reportes/politica_por_rating.md del repo del modelo, cohorte 202603.
+  # Rechazar F, G, H, I y X. X es un CUIT que ya está en mora de más de 90 días (situación 3 o peor en
+  # alguna entidad) o figura como fallecido; no tiene spread. No es "el modelo no pudo ubicarlo" (eso es 404).
+  # SPREADS: calculados con config/politica_spreads.yaml (pérdida esperada + costos + margen); parámetros confirmados por Florencia Margara, 2026-12-02.
+  rechazar_ratings: [F, G, H, I, X]
   derivar_ratings: []
   tasa_base: badlar.tasa            # TNA en %
-  spread_por_rating: {A: 5, B: 7, C: 9, D: 12, E: 15, F: 19, G: 24}   # puntos de TNA
+  spread_por_rating: {A: 4.9, B: 5.2, C: 5.9, D: 7.3, E: 10}
   capacidad_pago:
     tipo: porcentaje_ventas
     ventas_anuales: documentos.ventas_anuales

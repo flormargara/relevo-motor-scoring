@@ -288,7 +288,7 @@ class _Evaluacion:
         return entrada
 
     def _politica(self) -> Oferta:
-        politica = self.reglas.politica
+        politica = self.reglas.politica_para(self.decisor)
         rating = self.rating
         assert rating is not None
         if rating in politica.rechazar_ratings:
@@ -315,6 +315,7 @@ class _Evaluacion:
             "valores": valores,
             "tasa_base": tasa_base,
             "spread": politica.spread_por_rating[rating],
+            "politica": self.decisor.id,
             "tna": tna,
             "plazo": plazo,
             "cuota_maxima": round(cuota_maxima, 2),
