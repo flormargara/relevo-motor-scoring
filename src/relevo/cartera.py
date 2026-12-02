@@ -18,8 +18,15 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
-DIAS_DEFAULT = 90  # mora grave: la misma definición que el default a 12 meses del scorecard
-HORIZONTE_MESES = 12
+DIAS_DEFAULT = 90  # mora grave: la misma definición que el default de los modelos
+HORIZONTE_MESES = 12  # el del scorecard; un modelo de ML declara el suyo
+
+
+def pd_a_horizonte(pd: float, desde: int, hasta: int = HORIZONTE_MESES) -> float:
+    """Una PD a ``desde`` meses llevada a ``hasta`` meses, suponiendo hazard constante. Sirve para
+    comparar modelos con distinto horizonte (el de la Central es a 6 meses, el scorecard a 12)."""
+    return 1 - (1 - pd) ** (hasta / desde)
+
 
 CONVERSIONES = "conversiones.csv"
 DESEMBOLSOS = "desembolsos.csv"

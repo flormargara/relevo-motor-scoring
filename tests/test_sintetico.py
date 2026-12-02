@@ -66,5 +66,7 @@ def test_los_modelos_versionados_se_reproducen_con_su_semilla(segmento, tmp_path
 def test_el_modelo_versionado_carga_en_las_reglas(segmento):
     reglas = cargar_reglas(segmento)
 
-    assert reglas.scorecard.modelo == f"{segmento}.v2.json"
-    assert not reglas.scorecard.provisional
+    # desde la v4 decide el modelo de la Central y el scorecard sintético queda en sombra
+    (sombra,) = reglas.sombra
+    assert sombra.modelo == f"{segmento}.v2.json"
+    assert not sombra.provisional

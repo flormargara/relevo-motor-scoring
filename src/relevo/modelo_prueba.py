@@ -8,7 +8,10 @@ tasa base por segmento: no mira ningún dato del solicitante. Sirve para probar 
 integración (fuente, snapshot, rating, sombra, split) sin el repositorio del modelo, nunca
 para medir nada. Uno de cada 20 CUIT no tiene datos (404). El rating sale de cortes fijos sobre
 esa PD, en la escala que publica cada modelo: el de monotributistas usa 9 ratings, para probar
-que Relevo no depende de cuántos tenga. Sin período, usa el mes anterior al de hoy.
+que Relevo no depende de cuántos tenga. También sirve ``cendeu-pyme`` y ``cendeu-monotributista``
+1.0.0 con el nombre, la escala (A–I y X) y el horizonte (6 meses) del modelo real, para levantar
+la demo con las reglas v4 sin el repositorio del modelo; uno de cada 50 CUIT sale X. Sin
+período, usa el mes anterior al de hoy.
 
 No es parte de la app: nadie lo importa salvo los tests.
 """
@@ -24,6 +27,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from relevo.cartera import pd_a_horizonte
 from relevo.fuentes.modelo_ml import periodo_de
 from relevo.reservados import PORCENTAJE_RESERVADO, REGLA
 
@@ -31,10 +35,23 @@ TASA_BASE = {"pyme": 0.035, "monotributista": 0.06}
 # Escalas de rating de prueba: (nombre, pd_hasta). Son del modelo, Relevo no las conoce.
 CINCO = (("A", 0.02), ("B", 0.05), ("C", 0.10), ("D", 0.20), ("E", 1.0))
 NUEVE = tuple(zip("123456789", (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.2, 1.0), strict=True))
+# A–I por PD a 6 meses; X no sale de un corte: es el CUIT que el modelo no pudo ubicar.
+CENDEU = (
+    *zip("ABCDEFGHI", (0.003, 0.006, 0.01, 0.015, 0.025, 0.04, 0.07, 0.12, 1.0), strict=True),
+    ("X", None),
+)
 MODELOS = [
     {"modelo": "pyme-prueba", "version": "1", "segmento": "pyme", "escala": CINCO},
     {"modelo": "pyme-prueba", "version": "2", "segmento": "pyme", "escala": CINCO},
     {"modelo": "monotributista-prueba", "version": "1", "segmento": "monotributista", "escala": NUEVE},
+    {"modelo": "cendeu-pyme", "version": "1.0.0", "segmento": "pyme", "escala": CENDEU, "horizonte_meses": 6},
+    {
+        "modelo": "cendeu-monotributista",
+        "version": "1.0.0",
+        "segmento": "monotributista",
+        "escala": CENDEU,
+        "horizonte_meses": 6,
+    },
 ]
 
 
@@ -58,8 +75,8 @@ def pd_falsa(cuit: str, segmento: str, periodo: int, version: str) -> float:
     return round(min(0.95, TASA_BASE.get(segmento, 0.05) * math.exp(0.9 * z - 0.405)), 6)
 
 
-def rating_de(pd: float, escala: tuple[tuple[str, float], ...]) -> str:
-    return next(nombre for nombre, hasta in escala if pd <= hasta)
+def rating_de(pd: float, escala: tuple[tuple[str, float | None], ...]) -> str:
+    return next(nombre for nombre, hasta in escala if hasta is not None and pd <= hasta)
 
 
 def _erfinv(y: float) -> float:
@@ -99,9 +116,14 @@ def crear_app(modelos: list[dict[str, Any]] | None = None, exclusion: dict[str, 
             raise HTTPException(404, "sin datos del CUIT hasta ese período")
         periodo = pedido.periodo if pedido.periodo is not None else periodo_de(date.today())
         valor = pd_falsa(pedido.cuit, pedido.segmento, periodo, pedido.version)
+        horizonte = servido.get("horizonte_meses", 12)
+        if horizonte != 12:  # la PD falsa es a 12 meses: se lleva al horizonte del modelo
+            valor = round(pd_a_horizonte(valor, 12, horizonte), 6)
+        escala = servido.get("escala", CINCO)
+        sin_escala = any(hasta is None for _, hasta in escala) and _azar(pedido.cuit, "x") < 0.02
         return {
             "pd": valor,
-            "rating": rating_de(valor, servido.get("escala", CINCO)),
+            "rating": next(n for n, h in escala if h is None) if sin_escala else rating_de(valor, escala),
             "modelo": pedido.modelo,
             "version": pedido.version,
             "periodo_datos": periodo,

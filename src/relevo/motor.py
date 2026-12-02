@@ -52,6 +52,7 @@ class _Evaluacion:
         self.puntos: float | None = None
         self.pd: float | None = None
         self.rating: str | None = None
+        self.horizonte_meses: int | None = None
         self.decisor = reglas.asignar(solicitud.cuit)  # el modelo que decide (con split, el que le tocó)
         self.variables_solicitud = {
             "cuit": identificacion.normalizar(solicitud.cuit),
@@ -155,12 +156,14 @@ class _Evaluacion:
         self.puntos = total
         self.pd = scorecard.pd(total)
         self.rating = scorecard.rating_para(self.pd)
+        self.horizonte_meses = scorecard.horizonte_meses
         self._paso(
             "rating",
             "rating",
             self.rating,
             puntos=total,
             pd=self.pd,
+            horizonte_meses=scorecard.horizonte_meses,
             modelo=scorecard.modelo,
             provisional=scorecard.provisional,
             **self._split(),
@@ -199,11 +202,13 @@ class _Evaluacion:
         self._paso("scorecard", scorecard.externo.id, "ok", valor=pd, rating=rating)
         self.pd = pd
         self.rating = rating
+        self.horizonte_meses = scorecard.horizonte_meses
         self._paso(
             "rating",
             "rating",
             self.rating,
             pd=pd,
+            horizonte_meses=scorecard.horizonte_meses,
             modelo=scorecard.modelo,
             externo=scorecard.externo.id,
             provisional=scorecard.provisional,
@@ -426,6 +431,7 @@ class _Evaluacion:
             pd=self.pd,
             rating=self.rating,
             oferta=oferta,
+            horizonte_meses=self.horizonte_meses,
         )
 
 

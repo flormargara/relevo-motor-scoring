@@ -73,7 +73,8 @@ def snapshot_arca(tmp_path_factory):
 
 
 def evaluar_en_vivo_simulado(cuit, snapshot_igj, documentos, cliente, almacen=None, arca=None):
-    reglas = cargar_reglas("pyme")
+    # la v3, donde decide el scorecard: estos tests usan respuestas reales del BCRA, sin el servicio del modelo
+    reglas = cargar_reglas("pyme", version=3)
     consultor = ConsultorReal(
         identificacion=cuit,
         adapters=adapters_por_defecto(cliente, documentos=documentos, igj=snapshot_igj, arca=arca, hoy=lambda: HOY),

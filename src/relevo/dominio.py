@@ -60,6 +60,7 @@ class Evaluacion:
     pd: float | None = None
     rating: str | None = None
     oferta: Oferta | None = None
+    horizonte_meses: int | None = None  # el de la PD: el del modelo que decidió
 
     def pasos(self, etapa: str) -> list[Paso]:
         return [paso for paso in self.traza if paso.etapa == etapa]

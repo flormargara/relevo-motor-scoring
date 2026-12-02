@@ -29,6 +29,18 @@ BASE_PYME: dict[str, dict[str, Any]] = {
     "documentos": {"ventas_anuales": 240_000_000, "confianza_minima": 0.95},
     "badlar": {"tasa": 30.0},
     "arca": {"inscripcion_vigente": True},
+    # el modelo de ML que decide desde la v4 (ADR 0010); en sombra o sin uso en las versiones anteriores
+    "modelo_ml": {
+        "modelos": {
+            "cendeu-pyme@1.0.0": {
+                "estado": "disponible",
+                "pd": 0.012,
+                "rating": "C",
+                "version": "cendeu-pyme@1.0.0",
+                "periodo_datos": 202610,
+            }
+        }
+    },
 }
 
 BASE_MONOTRIBUTISTA: dict[str, dict[str, Any]] = {
@@ -51,6 +63,18 @@ BASE_MONOTRIBUTISTA: dict[str, dict[str, Any]] = {
     },
     "badlar": {"tasa": 30.0},
     "arca": {"inscripcion_vigente": True, "categoria_monotributo": "D"},
+    # el modelo de ML que decide desde la v4 (ADR 0010); en sombra o sin uso en las versiones anteriores
+    "modelo_ml": {
+        "modelos": {
+            "cendeu-monotributista@1.0.0": {
+                "estado": "disponible",
+                "pd": 0.02,
+                "rating": "E",
+                "version": "cendeu-monotributista@1.0.0",
+                "periodo_datos": 202610,
+            }
+        }
+    },
 }
 
 

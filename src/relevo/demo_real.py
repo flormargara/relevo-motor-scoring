@@ -14,7 +14,9 @@ Arma una base de evaluaciones y su cartera a partir del bucket ``data-cendeu-raw
    la actividad y el monto pedido son sintéticos. El bucket no tiene cheques rechazados:
    se asume *sin antecedentes* (lo más frecuente), porque una fuente no disponible deriva.
    ARCA e IGJ son los snapshots actuales, posteriores a la evaluación: es el único dato
-   que mira el futuro.
+   que mira el futuro. Desde la v4 decide el modelo de ML de la Central: se le pide la PD
+   con el período observado (``periodo``), así tampoco usa datos posteriores. Necesita el
+   servicio del modelo (``RELEVO_MODELO_URL``); sin él, todas las evaluaciones se derivan.
 3. **Cartera con mora real.** La situación de cada mes en la central después del
    desembolso se traduce a días de mora. La conversión, el desembolso y los pagos son
    sintéticos (``sintetico_cartera``).
@@ -33,6 +35,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import shutil
 import tempfile
@@ -45,6 +48,7 @@ from typing import Any
 import httpx
 
 from relevo.cartera import escribir_en_archivos
+from relevo.catalogo import flujo_de_originacion
 from relevo.consultor import Disponible
 from relevo.fuentes import AdapterFuente, FuenteCaida
 from relevo.fuentes.arca import SNAPSHOT_POR_DEFECTO as SNAPSHOT_ARCA
@@ -56,6 +60,7 @@ from relevo.fuentes.identidad import IdentidadDeclarada
 from relevo.fuentes.igj import SNAPSHOT_POR_DEFECTO as SNAPSHOT_IGJ
 from relevo.fuentes.igj import Igj
 from relevo.fuentes.juguete import Bureau, Propios
+from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML
 from relevo.repositorio import Repositorio
 from relevo.reservados import PORCENTAJE_RESERVADO, es_reservado, sql_reservado  # noqa: F401 (se reexportan)
 from relevo.servicio import Servicio
@@ -323,12 +328,16 @@ def construir(
     semilla: int = SEMILLA,
     arca: Path = SNAPSHOT_ARCA,
     igj: Path = SNAPSHOT_IGJ,
+    conexion_modelo: ConexionModelo | None = None,
+    http_modelo: httpx.Client | None = None,
 ) -> dict[str, int]:
     """Da de alta y evalúa las solicitudes de la muestra, y escribe su cartera."""
     reloj = _Reloj()
     casos: dict[str, _Caso] = {}
     adapter_arca = Arca(arca)
     nulo = httpx.Client()
+    conexion_modelo = conexion_modelo or ConexionModelo(None)
+    http_modelo = http_modelo or httpx.Client()
 
     def adapters(guardada) -> Mapping[str, AdapterFuente]:
         caso = casos[guardada.id]
@@ -345,6 +354,11 @@ def construir(
             _AdapterFijo(Propios({}), {"lista_negra": False, "creditos_previos": 0}),
             Documentos(guardada.documentos),
         ]
+        externos = servicio.reglas(flujo_de_originacion(guardada.solicitud.segmento).id).modelos_externos
+        if externos:  # con el período observado: el modelo no usa datos posteriores
+            modelos = [(m.modelo, m.version) for m in externos]
+            segmento = guardada.solicitud.segmento
+            lista.append(ModeloML(http_modelo, conexion_modelo, modelos, segmento, caso.periodo_obs))
         return {a.nombre: a for a in lista}
 
     servicio = Servicio(repositorio, adapters=adapters, ahora=reloj, dormir=lambda _: None)
@@ -515,6 +529,7 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - necesita 
         hasta=date(PERIODO_CORTE // 100, PERIODO_CORTE % 100, 30),
         destino_cartera=args.destino,
         semilla=args.semilla,
+        conexion_modelo=ConexionModelo(os.environ.get("RELEVO_MODELO_URL"), os.environ.get("RELEVO_MODELO_TOKEN")),
     )
     print(f"{args.db}: {conteo}")
     print(f"cartera en {args.destino}")

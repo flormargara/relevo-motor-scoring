@@ -17,6 +17,7 @@ from typing import Any
 
 import yaml
 
+from relevo.cartera import HORIZONTE_MESES
 from relevo.condiciones import CondicionInvalida, Expresion
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -105,6 +106,7 @@ class Scorecard:
     si_no_disponible: str = "continuar"
     externo: ModeloExterno | None = None
     ratings: tuple[Rating, ...] = ()
+    horizonte_meses: int = HORIZONTE_MESES  # en cuántos meses se mide el default de la PD
 
     @property
     def id(self) -> str:
@@ -441,12 +443,15 @@ def _modelo(nombre: str, directorio_modelos: Path) -> Scorecard:
     except json.JSONDecodeError as error:
         raise ReglasInvalidas(f"modelo {nombre}: JSON inválido: {error}") from None
     provisional = bool(modelo.datos.get("provisional", False))
+    horizonte = modelo.entero("horizonte_meses") if "horizonte_meses" in modelo.datos else HORIZONTE_MESES
+    if horizonte <= 0:
+        raise ReglasInvalidas(f"modelo {nombre}: horizonte_meses tiene que ser positivo")
     if modelo.datos.get("tipo") == "externo":
         externo = ModeloExterno(modelo=modelo.texto("modelo"), version=str(modelo.datos.get("version", "")))
         if not externo.version:
             raise ReglasInvalidas(f"modelo {nombre}: falta la versión")
         ratings = _ratings_externos(modelo.lista("ratings"), f"modelo {nombre}")
-        return Scorecard(nombre, provisional, 0, 1, 1, (), externo=externo, ratings=ratings)
+        return Scorecard(nombre, provisional, 0, 1, 1, (), externo=externo, ratings=ratings, horizonte_meses=horizonte)
     ratings = _ratings(modelo.lista("ratings"), f"modelo {nombre}")
     escala = modelo.sub("escala")
     caracteristicas = tuple(
@@ -463,6 +468,7 @@ def _modelo(nombre: str, directorio_modelos: Path) -> Scorecard:
         pdo=escala.numero("pdo"),
         caracteristicas=caracteristicas,
         ratings=ratings,
+        horizonte_meses=horizonte,
     )
 
 

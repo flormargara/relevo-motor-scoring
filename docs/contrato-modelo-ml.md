@@ -28,7 +28,7 @@ Relevo lo encuentra en `RELEVO_MODELO_URL`. Si existe `RELEVO_MODELO_TOKEN`, lo 
 }
 ```
 
-- **`pd`** es la probabilidad de default a 12 meses, entre 0 y 1. Default es lo mismo que en el scorecard y en el monitoreo: 90 días de mora o más dentro de los primeros 12 meses.
+- **`pd`** es la probabilidad de default al horizonte que declara el modelo (`horizonte_meses` en `GET /v1/modelos`), entre 0 y 1. Default es 90 días de mora o más dentro de ese horizonte. El descriptor de `modelos/` declara el mismo `horizonte_meses` (12 si no lo dice, como el scorecard), y Relevo lo guarda con cada evaluación: el monitoreo mide el default dentro de ese horizonte y el simulador lleva la PD a 12 meses para comparar modelos.
 - **`rating`** es el rating que asigna el modelo, siempre presente. Puede tener cualquier escala (5, 9 u otra); el modelo declara la suya en `GET /v1/modelos`. Relevo no lo recalcula con la PD: la política decide cómo usarlo. Si llega un rating que no está en la escala del descriptor, Relevo lo trata como sin PD y aplica `si_no_disponible`.
 - **`periodo_datos`** es el último período que usó el modelo. No puede ser posterior a `periodo`, si se mandó.
 - **`modelo` y `version`** dicen qué modelo y versión respondieron.
@@ -51,6 +51,7 @@ El contrato no devuelve factores explicativos. Si el informe del caso los necesi
       "version": "2026.11.1",
       "segmento": "pyme",
       "ratings": ["A", "B", "C", "D", "E"],
+      "horizonte_meses": 12,
       "entrenado_en": "2026-11-10",
       "periodos_entrenamiento": [202401, 202512],
       "exclusion_reservados": {"regla": "md5-8hex-mod100", "porcentaje": 5},
@@ -60,14 +61,17 @@ El contrato no devuelve factores explicativos. Si el informe del caso los necesi
 }
 ```
 
+**`horizonte_meses`** es el horizonte de la PD: los meses en los que se mide el default. Relevo usa el del descriptor y lo compara con este; si el servicio no lo publica, no avisa.
+
 **`exclusion_reservados`** es obligatorio: declara que el entrenamiento excluyó los CUIT reservados para la demo (ADR 0009), con la misma regla y el mismo porcentaje que `relevo.reservados`.
 
-Backoffice muestra un aviso en cuatro casos:
+Backoffice muestra un aviso en cinco casos:
 
 - La versión que usan las reglas no está publicada en el servicio.
 - La versión no declara la exclusión.
 - La versión declara otra regla u otro porcentaje.
 - La versión publica una escala de `ratings` distinta de la del descriptor.
+- La versión publica un `horizonte_meses` distinto del del descriptor.
 
 Para excluirlos en SQL (duckdb), usá `relevo.reservados.sql_reservado()`:
 

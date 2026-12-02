@@ -25,7 +25,7 @@ import httpx
 import yaml
 
 from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador
-from relevo.cartera import CarteraInvalida, FuenteDeCartera
+from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
 from relevo.consultor_real import ConfigFuente, ConsultorReal, adapters_por_defecto, cargar_config_fuentes
@@ -385,7 +385,8 @@ class Servicio:
 
     def avisos_modelo(self, flujo: str) -> list[str]:
         """Problemas de los modelos de ML externos que usan las reglas vigentes o el borrador: que el
-        servicio no publique la versión o que no declare la exclusión de los CUIT reservados (ADR 0009)."""
+        servicio no publique la versión, que no declare la exclusión de los CUIT reservados (ADR 0009),
+        o que publique otra escala de ratings u otro horizonte que el descriptor."""
         nombres = _modelos_del_scorecard(self.versiones.contenido(flujo).get("scorecard"))
         if (borrador := self.versiones.borrador(flujo)) is not None:
             nombres += _modelos_del_scorecard(borrador.contenido.get("scorecard"))
@@ -395,7 +396,10 @@ class Servicio:
             if nombre and archivo.is_file():
                 descriptor = json.loads(archivo.read_text(encoding="utf-8"))
                 if descriptor.get("tipo") == "externo":
-                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = descriptor.get("ratings")
+                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = (
+                        descriptor.get("ratings"),
+                        descriptor.get("horizonte_meses", HORIZONTE_MESES),
+                    )
         if not externos:
             return []
         try:
@@ -404,8 +408,8 @@ class Servicio:
             return [str(error)]
         return [
             aviso
-            for (modelo, version), ratings in externos.items()
-            for aviso in modelo_ml.verificar(publicados, modelo, version, ratings)
+            for (modelo, version), (ratings, horizonte) in externos.items()
+            for aviso in modelo_ml.verificar(publicados, modelo, version, ratings, horizonte)
         ]
 
     def texto_reglas(self, flujo: str) -> tuple[Reglas, str, dict[str, Any] | None]:

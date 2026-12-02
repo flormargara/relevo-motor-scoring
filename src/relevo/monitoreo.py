@@ -4,14 +4,15 @@ Cruza las evaluaciones que ofrecieron un crédito con lo que la entidad informa 
 cartera (``FuenteDeCartera``) y calcula, sin agente, los números que después explica el
 chat. Todo es determinístico: el agente no hace cuentas (ADR 0001).
 
-**Default esperado contra observado.** La PD del scorecard es a 12 meses, pero la cartera
-casi nunca tiene 12 meses de historia. Cada crédito aporta lo que se esperaba a su propio
-horizonte observado ``m``, suponiendo hazard constante:
+**Default esperado contra observado.** La PD de cada evaluación es al horizonte ``H`` del modelo
+que decidió (12 meses el scorecard, 6 el modelo de ML de la Central), pero la cartera casi nunca
+tiene ``H`` meses de historia. Cada crédito aporta lo que se esperaba a su propio horizonte
+observado ``m`` (como mucho ``H``), suponiendo hazard constante:
 
-    PD_m = 1 - (1 - PD_12) ** (m / 12)
+    PD_m = 1 - (1 - PD_H) ** (m / H)
 
 Se suman los defaults esperados (E) y los observados (O, 90+ días de mora dentro de los
-primeros 12 meses, la misma definición que el scorecard) y se compara ``O/E`` con un
+primeros ``H`` meses, la misma definición que el modelo) y se compara ``O/E`` con un
 intervalo de confianza de Poisson. Los créditos con menos de ``MESES_MINIMOS`` meses no
 entran: todavía no pueden llegar a 90 días de mora.
 
@@ -29,7 +30,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
-from relevo.cartera import DIAS_DEFAULT, HORIZONTE_MESES, RegistroCartera
+from relevo.cartera import DIAS_DEFAULT, RegistroCartera, pd_a_horizonte
 from relevo.repositorio import Otorgada
 
 MESES_MINIMOS = 3  # antes no se puede llegar a 90 días de mora
@@ -59,7 +60,7 @@ class Grupo:
     clave: str
     creditos: int  # desembolsados con al menos MESES_MINIMOS meses observados
     meses_promedio: float
-    pd_12m: float  # promedio de la PD del scorecard
+    pd_12m: float  # promedio de la PD llevada a 12 meses (hazard constante), comparable entre modelos
     esperados: float  # E
     observados: int  # O
     ic: tuple[float, float] | None  # intervalo de O/E
@@ -109,16 +110,24 @@ class _Credito:
     registro: RegistroCartera
 
     @property
+    def horizonte(self) -> int:
+        return self.otorgada.horizonte_meses
+
+    @property
     def meses(self) -> int:
-        return min(self.registro.meses_observados(), HORIZONTE_MESES)
+        return min(self.registro.meses_observados(), self.horizonte)
 
     @property
     def esperado(self) -> float:
-        return 1 - (1 - self.otorgada.pd) ** (self.meses / HORIZONTE_MESES)
+        return pd_a_horizonte(self.otorgada.pd, self.horizonte, self.meses)
+
+    @property
+    def pd_12m(self) -> float:
+        return pd_a_horizonte(self.otorgada.pd, self.horizonte)
 
     @property
     def en_default(self) -> bool:
-        return self.registro.en_default(HORIZONTE_MESES, DIAS_DEFAULT)
+        return self.registro.en_default(self.horizonte, DIAS_DEFAULT)
 
     @property
     def cohorte(self) -> str:
@@ -179,7 +188,7 @@ def _grupo(clave: str, creditos: list[_Credito], umbrales: Umbrales) -> Grupo:
         clave=clave,
         creditos=len(maduros),
         meses_promedio=sum(c.meses for c in maduros) / len(maduros) if maduros else 0.0,
-        pd_12m=sum(c.otorgada.pd for c in maduros) / len(maduros) if maduros else 0.0,
+        pd_12m=sum(c.pd_12m for c in maduros) / len(maduros) if maduros else 0.0,
         esperados=esperados,
         observados=observados,
         ic=ic,
@@ -223,7 +232,7 @@ def _alertas(por_rating: list[Grupo], por_rating_cohorte: dict[str, list[Grupo]]
                 Alerta(
                     g.estado,
                     f"Rating {g.clave}: {g.observados} defaults observados contra {_d(g.esperados, 1)} esperados "
-                    f"(O/E {_d(g.ratio)}, IC 95% {_d(g.ic[0])}–{_d(g.ic[1])}). El scorecard subestima el riesgo.",
+                    f"(O/E {_d(g.ratio)}, IC 95% {_d(g.ic[0])}–{_d(g.ic[1])}). El modelo subestima el riesgo.",
                 )
             )
 

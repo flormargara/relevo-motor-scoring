@@ -1,5 +1,6 @@
 """Modelo de ML externo (ADR 0010): fuente, descriptor, motor, servicio y control de metadata."""
 
+import json
 from datetime import date, datetime
 
 import httpx
@@ -17,8 +18,9 @@ from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML, metadata, periodo
 from relevo.identificacion import es_valido
 from relevo.modelo_prueba import CINCO, _azar, crear_app, rating_de
 from relevo.motor import evaluar
-from relevo.reglas import DIRECTORIO_REGLAS, ReglasInvalidas
+from relevo.reglas import DIRECTORIO_MODELOS, DIRECTORIO_REGLAS, ReglasInvalidas
 from relevo.repositorio import Repositorio
+from relevo.reservados import PORCENTAJE_RESERVADO, REGLA
 from relevo.servicio import Servicio
 from relevo.versiones_reglas import VersionesReglas
 
@@ -192,6 +194,30 @@ def test_la_exclusion_tiene_que_coincidir_con_la_de_la_demo(exclusion, problema)
     assert problema in aviso
 
 
+def test_avisa_si_el_servicio_publica_otro_horizonte():
+    modelos = [
+        {
+            "modelo": "cendeu-pyme",
+            "version": "1.0.0",
+            "horizonte_meses": 12,
+            "exclusion_reservados": {"regla": REGLA, "porcentaje": PORCENTAJE_RESERVADO},
+        }
+    ]
+
+    assert verificar(modelos, "cendeu-pyme", "1.0.0", horizonte_meses=12) == []
+    (aviso,) = verificar(modelos, "cendeu-pyme", "1.0.0", horizonte_meses=6)
+    assert "PD a 12 meses" in aviso and "declara 6" in aviso
+
+
+def test_el_servidor_de_prueba_cumple_los_descriptores_de_la_central():
+    modelos = metadata(TestClient(crear_app()), ConexionModelo(URL))
+
+    for segmento in ("pyme", "monotributista"):
+        descriptor = json.loads((DIRECTORIO_MODELOS / f"cendeu-{segmento}.1.0.0.json").read_text())
+        assert descriptor["horizonte_meses"] == 6
+        assert verificar(modelos, f"cendeu-{segmento}", "1.0.0", descriptor["ratings"], 6) == []
+
+
 # --- reglas y motor ------------------------------------------------------------------------
 
 
@@ -203,7 +229,7 @@ def versiones():
 
 
 def _con_modelo(versiones, archivo="pyme-prueba.v1.json", si_no_disponible="derivar"):
-    contenido = versiones.contenido("pyme")
+    contenido = versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"modelo": archivo, "si_no_disponible": si_no_disponible}
     return versiones.candidata("pyme", contenido)[0]
 
@@ -254,7 +280,7 @@ def test_el_descriptor_externo_tiene_solo_los_nombres_de_los_ratings(tmp_path, v
     descriptor = json.loads((tmp_path / "pyme-prueba.v1.json").read_text())
     descriptor["ratings"] = [{"rating": "A", "pd_hasta": 0.5}, {"rating": "B", "pd_hasta": 1}]
     (tmp_path / "pyme-prueba.v1.json").write_text(json.dumps(descriptor))
-    datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme")}
+    datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme", 3)}
     datos["scorecard"] = {"modelo": "pyme-prueba.v1.json", "si_no_disponible": "derivar"}
 
     with pytest.raises(ReglasInvalidas, match="solo nombres"):
@@ -289,16 +315,16 @@ class Reloj:
 def _servicio(http, url=URL):
     servicio = Servicio(
         Repositorio(),
-        adapters=FabricaFalsa({k: v for k, v in BASE_PYME.items() if k != "documentos"}),
+        adapters=FabricaFalsa({k: v for k, v in BASE_PYME.items() if k not in ("documentos", "modelo_ml")}),
         config_fuentes=cargar_config_fuentes(),
         ahora=Reloj(),
         dormir=lambda s: None,
         conexion_modelo=ConexionModelo(url),
     )
     servicio._cliente = http
-    contenido = servicio.versiones.contenido("pyme")
+    contenido = servicio.versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"modelo": "pyme-prueba.v1.json", "si_no_disponible": "derivar"}
-    servicio.versiones.publicar("pyme", contenido, "test", "modelo de ML", base=3)
+    servicio.versiones.publicar("pyme", contenido, "test", "modelo de ML", base=4)
     return servicio
 
 
@@ -308,7 +334,7 @@ def test_el_servicio_pide_el_ultimo_periodo_y_guarda_el_que_uso(http):
 
     evaluacion = servicio.repositorio.evaluacion(servicio.evaluar(id)).evaluacion
 
-    assert evaluacion.version_reglas == "pyme.v4" and evaluacion.pd is not None and evaluacion.rating in "ABCDE"
+    assert evaluacion.version_reglas == "pyme.v5" and evaluacion.pd is not None and evaluacion.rating in "ABCDE"
     snapshot = next(s for s in evaluacion.snapshots if s.fuente == "modelo_ml")
     (respuesta,) = snapshot.crudo["respuestas"]
     assert "periodo" not in respuesta["pedido"]
@@ -342,6 +368,8 @@ def test_aviso_si_el_servicio_publica_otra_escala_de_ratings():
 
 def test_sin_modelo_externo_no_hay_avisos_ni_consulta(http):
     servicio = Servicio(Repositorio(), conexion_modelo=ConexionModelo(None))
+    # la v3 no usa modelos externos; la v4 tiene uno en sombra
+    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "sin sombra", base=4)
 
     assert servicio.avisos_modelo("pyme") == []
     assert {m["archivo"] for m in servicio.modelos_disponibles("pyme")} >= {

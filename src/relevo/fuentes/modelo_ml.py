@@ -53,7 +53,7 @@ class ModeloML:
 
     nombre = "modelo_ml"
     variables = {
-        "pd": Variable("proporción", "PD a 12 meses del modelo de ML que decide (de 0 a 1)"),
+        "pd": Variable("proporción", "PD al horizonte que declara el modelo de ML que decide (de 0 a 1)"),
         "rating": Variable("texto", "Rating que asigna el modelo de ML que decide, en su propia escala"),
         "version": Variable("texto", "Modelo y versión que dio la PD (modelo@versión)"),
         "periodo_datos": Variable("entero", "Último período (AAAAMM) que usó el modelo"),
@@ -182,12 +182,17 @@ def metadata(cliente: httpx.Client, conexion: ConexionModelo, timeout: float = 5
 
 
 def verificar(
-    modelos: Sequence[Mapping[str, Any]], modelo: str, version: str, ratings: Sequence[str] | None = None
+    modelos: Sequence[Mapping[str, Any]],
+    modelo: str,
+    version: str,
+    ratings: Sequence[str] | None = None,
+    horizonte_meses: int | None = None,
 ) -> list[str]:
     """Los problemas de una versión según la metadata del servicio. Vacía si está todo bien.
 
     ``ratings`` es la escala del descriptor: si el servicio publica otra, la política podría recibir
-    ratings que no cubre."""
+    ratings que no cubre. ``horizonte_meses`` es el del descriptor: si el servicio publica otro, el
+    monitoreo compararía la PD contra el default de otra ventana."""
     publicada = next((m for m in modelos if (m.get("modelo"), m.get("version")) == (modelo, version)), None)
     if publicada is None:
         return [f"el servicio no publica {modelo}@{version}"]
@@ -199,10 +204,16 @@ def verificar(
             f"{modelo}@{version} excluyó los CUIT reservados con {exclusion.get('regla')} al "
             f"{exclusion.get('porcentaje')} %, y la demo usa {REGLA} al {PORCENTAJE_RESERVADO} % (ADR 0009)"
         ]
+    avisos = []
     publicados = publicada.get("ratings")
     if ratings is not None and publicados is not None and list(publicados) != list(ratings):
-        return [
+        avisos.append(
             f"{modelo}@{version} publica los ratings {', '.join(map(str, publicados))} y el descriptor "
             f"declara {', '.join(ratings)}"
-        ]
-    return []
+        )
+    horizonte = publicada.get("horizonte_meses")
+    if horizonte_meses is not None and horizonte is not None and horizonte != horizonte_meses:
+        avisos.append(
+            f"{modelo}@{version} publica una PD a {horizonte} meses y el descriptor declara {horizonte_meses}"
+        )
+    return avisos

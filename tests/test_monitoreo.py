@@ -154,3 +154,16 @@ def test_el_repositorio_lee_las_otorgadas(tmp_path, reglas_pyme):
     assert (otorgada.solicitud_id, otorgada.segmento, otorgada.rating) == (aprobada, "pyme", evaluacion.rating)
     assert math.isclose(otorgada.pd, evaluacion.pd)
     assert otorgada.version_reglas == evaluacion.version_reglas
+
+
+def test_una_pd_a_6_meses_se_compara_contra_el_default_en_6_meses():
+    """El modelo de la Central es a 6 meses: un default en el mes 8 no cuenta, y la PD no se diluye."""
+    otorgada = Otorgada("a", "pyme", datetime(2026, 1, 5), "pyme.v4", "C", 0.1, horizonte_meses=6)
+    tarde = Otorgada("b", "pyme", datetime(2026, 1, 5), "pyme.v4", "C", 0.1, horizonte_meses=6)
+
+    informe = calcular([otorgada, tarde], [_registro("a", 12), _registro("b", 12, {8: 90})])
+
+    assert informe.total.meses_promedio == 6  # se observa hasta el horizonte del modelo
+    assert informe.total.esperados == pytest.approx(0.2)  # la PD entera de cada crédito, no 6/12 de ella
+    assert informe.total.observados == 0  # el default del mes 8 cae fuera del horizonte
+    assert informe.total.pd_12m == pytest.approx(1 - 0.9**2)  # llevada a 12 meses para comparar modelos

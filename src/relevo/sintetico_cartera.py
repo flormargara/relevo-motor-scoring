@@ -56,6 +56,7 @@ class Otorgada:
     pd: float
     rating: str
     oferta: Oferta
+    horizonte_meses: int = HORIZONTE_MESES  # el de la PD: el default se sortea dentro de esos meses
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ def _mora_sorteada(o: Otorgada, fecha: date, rng: random.Random, desvios: Sequen
     meses_mora = DIAS_DEFAULT // 30
     plazo = o.oferta.plazo_meses
     # el primer impago tiene que caer dentro del plazo, antes de que el crédito se cancele
-    ultimo_mes_default = max(meses_mora, min(HORIZONTE_MESES, plazo + meses_mora - 1))
+    ultimo_mes_default = max(meses_mora, min(o.horizonte_meses, plazo + meses_mora - 1))
     mes_default = rng.randint(meses_mora, ultimo_mes_default) if rng.random() < pd else None
     # quien no entra en default puede atrasarse un mes y regularizar al siguiente
     mes_atraso = rng.randint(1, max(1, plazo - 1)) if mes_default is None and rng.random() < 2 * pd else None
@@ -167,7 +168,10 @@ def otorgadas(repositorio: Repositorio) -> list[Otorgada]:
             and resolucion.decision == "aprobar"
         )
         if aprobada and e.oferta and e.pd is not None and e.rating:
-            resultado.append(Otorgada(fila.solicitud.id, guardada.creada_en.date(), e.pd, e.rating, e.oferta))
+            horizonte = e.horizonte_meses or HORIZONTE_MESES
+            resultado.append(
+                Otorgada(fila.solicitud.id, guardada.creada_en.date(), e.pd, e.rating, e.oferta, horizonte)
+            )
     return resultado
 
 

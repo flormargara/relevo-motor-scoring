@@ -19,6 +19,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from relevo.cartera import HORIZONTE_MESES
 from relevo.consultor import Disponible, NoDisponible, ResultadoFuente, SinAntecedentes, Snapshot
 from relevo.dominio import Evaluacion, Oferta, Paso, Solicitud, Veredicto
 
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS evaluaciones (
     puntos REAL,
     pd REAL,
     rating TEXT,
+    horizonte_meses INTEGER,     -- de la PD; NULL en las evaluaciones anteriores (eran a 12 meses)
     oferta TEXT,
     traza TEXT NOT NULL,
     fuentes_no_consultadas TEXT NOT NULL,
@@ -170,6 +172,7 @@ class Otorgada:
     version_reglas: str
     rating: str
     pd: float
+    horizonte_meses: int = HORIZONTE_MESES  # el de la PD; las evaluaciones viejas eran a 12 meses
 
 
 @dataclass(frozen=True)
@@ -232,6 +235,9 @@ class Repositorio:
             columnas = {fila[1] for fila in self._conexion.execute("PRAGMA table_info(solicitudes)")}
             if "fecha_nacimiento" not in columnas:  # base creada antes de la fecha declarada
                 self._conexion.execute("ALTER TABLE solicitudes ADD COLUMN fecha_nacimiento TEXT")
+            columnas = {fila[1] for fila in self._conexion.execute("PRAGMA table_info(evaluaciones)")}
+            if "horizonte_meses" not in columnas:  # base creada antes de los modelos con otro horizonte
+                self._conexion.execute("ALTER TABLE evaluaciones ADD COLUMN horizonte_meses INTEGER")
 
     def _ejecutar(self, sql: str, parametros: Any = ()) -> sqlite3.Cursor:
         with self._lock, self._conexion:
@@ -383,8 +389,8 @@ class Repositorio:
         with self._lock, self._conexion:
             cursor = self._conexion.execute(
                 "INSERT INTO evaluaciones (solicitud_id, creada_en, version_reglas, veredicto, motivos, puntos, pd, "
-                "rating, oferta, traza, fuentes_no_consultadas, denominacion) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "rating, horizonte_meses, oferta, traza, fuentes_no_consultadas, denominacion) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     solicitud_id,
                     (ahora or datetime.now()).isoformat(),
@@ -394,6 +400,7 @@ class Repositorio:
                     evaluacion.puntos,
                     evaluacion.pd,
                     evaluacion.rating,
+                    evaluacion.horizonte_meses,
                     _json(asdict(evaluacion.oferta)) if evaluacion.oferta else None,
                     _json([asdict(paso) for paso in evaluacion.traza]),
                     _json(list(evaluacion.fuentes_no_consultadas)),
@@ -444,6 +451,7 @@ class Repositorio:
             pd=fila["pd"],
             rating=fila["rating"],
             oferta=Oferta(**oferta) if oferta else None,
+            horizonte_meses=fila["horizonte_meses"],
         )
         return EvaluacionGuardada(
             id=fila["id"],
@@ -465,7 +473,7 @@ class Repositorio:
         y aprobadas por el analista. En una sola consulta, porque el monitoreo las lee todas."""
         filas = self._ejecutar(
             """
-            SELECT s.id, s.segmento, e.creada_en, e.version_reglas, e.rating, e.pd
+            SELECT s.id, s.segmento, e.creada_en, e.version_reglas, e.rating, e.pd, e.horizonte_meses
             FROM solicitudes s
             JOIN evaluaciones e ON e.id = (SELECT MAX(id) FROM evaluaciones WHERE solicitud_id = s.id)
             WHERE e.oferta IS NOT NULL AND e.oferta != 'null' AND e.pd IS NOT NULL AND e.rating IS NOT NULL
@@ -483,6 +491,7 @@ class Repositorio:
                 f["version_reglas"],
                 f["rating"],
                 f["pd"],
+                f["horizonte_meses"] or HORIZONTE_MESES,
             )
             for f in filas
         ]
