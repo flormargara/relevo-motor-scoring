@@ -10,6 +10,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 sintetico = ["numpy>=1.26", "pandas>=2.2", "scikit-learn>=1.5"]
 api = ["anthropic>=2.6"]
 demo = ["duckdb>=1.1"]
+evals = ["reportlab>=4", "pillow>=10"]  # solo para regenerar los PDF de evals/
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -22,7 +23,7 @@ where = ["src"]
 relevo = ["plantillas/*.html"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "evals/lector_documentos"]
 testpaths = ["tests"]
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
@@ -37,4 +38,5 @@ select = ["E", "F", "I", "B", "UP", "C4"]
 known-first-party = ["relevo", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
+"evals/lector_documentos/casos.py" = ["E501"]  # texto de los documentos
 "tests/test_fuentes_locales.py" = ["E501"]  # encabezados reales de los CSV de IGJ
