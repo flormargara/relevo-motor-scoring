@@ -398,10 +398,12 @@ function renderEditor() {
   // Los ratings y sus topes los define el modelo (pérdida esperada teórica): no se editan.
   const etqDec = { aprobar: "Aprueba", derivar: "Deriva", rechazar: "Rechaza" }, sig = { aprobar: "derivar", derivar: "rechazar", rechazar: "aprobar" };
   const desde = (i) => (i ? estado.ratings[i - 1].pd_hasta : 0);
+  // En un modelo de ML externo el rating lo asigna el modelo: no hay rango de PD que mostrar (ADR 0010).
+  const rango = (r, i) => (r.pd_hasta == null ? "lo asigna el modelo" : `PD ${pct(desde(i))}–${pct(r.pd_hasta)}`);
   const barra = el("div", { class: "barra-pd" }, estado.ratings.map((r, i) => {
     const d = decision(estado, r.rating);
     return el("div", { class: "seg dec-" + d, title: "Clic para cambiar la decisión", onclick: () => { fijarDecision(r.rating, sig[d]); cambioEstructural(); } },
-      el("strong", {}, r.rating), el("div", { style: "font-size:11px" }, `PD ${pct(desde(i))}–${pct(r.pd_hasta)}`),
+      el("strong", {}, r.rating), el("div", { style: "font-size:11px" }, rango(r, i)),
       el("div", { style: "font-size:12px;font-weight:700" }, etqDec[d]));
   }));
   const m = DATOS.metricas || {};
@@ -411,7 +413,7 @@ function renderEditor() {
       el("th", { class: "num" }, "Default observado"), el("th", { class: "num" }, "Participación"), el("th", { class: "num" }, "Pérdida esperada teórica"))),
     el("tbody", {}, estado.ratings.map((r, i) => {
       const x = porRating[r.rating] || {};
-      return el("tr", {}, el("td", {}, el("strong", {}, r.rating)), el("td", { class: "num" }, `${pct(desde(i))}–${pct(r.pd_hasta)}`),
+      return el("tr", {}, el("td", {}, el("strong", {}, r.rating)), el("td", { class: "num" }, r.pd_hasta == null ? "—" : `${pct(desde(i))}–${pct(r.pd_hasta)}`),
         el("td", { class: "num" }, pct(x.pd_media)), el("td", { class: "num" }, pct(x.default_observado)), el("td", { class: "num" }, pct(x.participacion)),
         el("td", { class: "num suave" }, "pendiente"));
     })));

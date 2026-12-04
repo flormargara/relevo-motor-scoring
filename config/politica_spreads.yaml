@@ -1,0 +1,37 @@
+# Parámetros de la política de spreads (ADR 0002: la política vive en el repo, versionada).
+#
+# spread (puntos de TNA sobre la tasa base) = pérdida esperada a 12 meses
+#                                            + costo operativo + costo de capital + margen
+# pérdida esperada a 12 meses = pd_a_horizonte(pd_6m, 6, 12) × lgd
+#
+# Valores de `parametros`: propuestos por Claude y confirmados por Florencia Margara (dueño de la política), 2026-12-02.
+# Cambiarlos y correr `python scripts/calcular_spreads.py --escribir` para actualizar las reglas.
+#
+# `pd_6m` son agregados de la cohorte 202603 del modelo de la Central (cendeu-score,
+# reportes/politica_por_rating.csv): sin CUIT. `aprobados` es el corte fijado: hasta E.
+
+parametros:
+  lgd: 0.5                 # pérdida dada la mora (confirmado)
+  costo_operativo_pp: 1.5  # originación, cobranza y administración por crédito, en puntos de TNA (confirmado)
+  costo_capital_pp: 2.0    # costo de capital sobre la pérdida y el capital regulatorio, en puntos de TNA (confirmado)
+  margen_pp: 1.0           # ganancia objetivo sobre el crédito, en puntos de TNA (confirmado)
+
+segmentos:
+  pyme:
+    regla: rules/pyme.v4.yaml
+    aprobados: [A, B, C, D, E]
+    pd_6m:
+      A: 0.00424
+      B: 0.00743
+      C: 0.01454
+      D: 0.02861
+      E: 0.05655
+  monotributista:
+    regla: rules/monotributista.v4.yaml
+    aprobados: [A, B, C, D, E]
+    pd_6m:
+      A: 0.00379
+      B: 0.00734
+      C: 0.01441
+      D: 0.02896
+      E: 0.05706

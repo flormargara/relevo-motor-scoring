@@ -25,7 +25,7 @@ import httpx
 import yaml
 
 from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador
-from relevo.cartera import CarteraInvalida, FuenteDeCartera
+from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
 from relevo.consultor_real import ConfigFuente, ConsultorReal, adapters_por_defecto, cargar_config_fuentes
@@ -33,7 +33,7 @@ from relevo.dominio import Solicitud
 from relevo.fuentes import AdapterFuente, modelo_ml
 from relevo.fuentes.documentos import variables_documentos
 from relevo.fuentes.identidad import IdentidadDeclarada
-from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML, periodo_de
+from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_MODELOS, DIRECTORIO_REGLAS, Reglas, ReglasInvalidas
 from relevo.repositorio import AlmacenSqlite, EvaluacionGuardada, Repositorio, SolicitudGuardada
@@ -318,8 +318,7 @@ class Servicio:
                 self._http(),
                 self.conexion_modelo,
                 [(m.modelo, m.version) for m in reglas.modelos_externos],
-                guardada.solicitud.segmento,
-                periodo_de(self.ahora_fecha()),
+                guardada.solicitud.segmento,  # sin período: el modelo usa el último disponible
             )
         consultor = ConsultorReal(
             identificacion=guardada.solicitud.cuit,
@@ -386,7 +385,8 @@ class Servicio:
 
     def avisos_modelo(self, flujo: str) -> list[str]:
         """Problemas de los modelos de ML externos que usan las reglas vigentes o el borrador: que el
-        servicio no publique la versión o que no declare la exclusión de los CUIT reservados (ADR 0009)."""
+        servicio no publique la versión, que no declare la exclusión de los CUIT reservados (ADR 0009),
+        o que publique otra escala de ratings u otro horizonte que el descriptor."""
         nombres = _modelos_del_scorecard(self.versiones.contenido(flujo).get("scorecard"))
         if (borrador := self.versiones.borrador(flujo)) is not None:
             nombres += _modelos_del_scorecard(borrador.contenido.get("scorecard"))
@@ -396,14 +396,21 @@ class Servicio:
             if nombre and archivo.is_file():
                 descriptor = json.loads(archivo.read_text(encoding="utf-8"))
                 if descriptor.get("tipo") == "externo":
-                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = nombre
+                    externos[(descriptor.get("modelo"), str(descriptor.get("version")))] = (
+                        descriptor.get("ratings"),
+                        descriptor.get("horizonte_meses", HORIZONTE_MESES),
+                    )
         if not externos:
             return []
         try:
             publicados = modelo_ml.metadata(self._http(), self.conexion_modelo)
         except modelo_ml.ModeloSinConexion as error:
             return [str(error)]
-        return [aviso for modelo, version in externos for aviso in modelo_ml.verificar(publicados, modelo, version)]
+        return [
+            aviso
+            for (modelo, version), (ratings, horizonte) in externos.items()
+            for aviso in modelo_ml.verificar(publicados, modelo, version, ratings, horizonte)
+        ]
 
     def texto_reglas(self, flujo: str) -> tuple[Reglas, str, dict[str, Any] | None]:
         """Reglas vigentes, su YAML tal cual y las métricas del modelo del scorecard."""

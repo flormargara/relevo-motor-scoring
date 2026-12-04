@@ -1,13 +1,15 @@
 """Modelo de ML: la PD de un modelo que vive en otro repositorio (ADR 0010).
 
-Cumple ``docs/contrato-modelo-ml.md``: ``POST /v1/pd`` con CUIT, segmento, período,
-modelo y versión, una vez por cada modelo que usan las reglas (el que decide, los del
-split y los de sombra). Cada pedido queda en el crudo junto con su respuesta, así
+Cumple ``docs/contrato-modelo-ml.md``: ``POST /v1/pd`` con CUIT, segmento, modelo y versión
+(y el período, que es opcional: sin él el modelo usa el último disponible), una vez por cada
+modelo que usan las reglas (el que decide, los del split y los de sombra). La respuesta trae la
+PD y el rating crudos del modelo. Cada pedido queda en el crudo junto con su respuesta, así
 ``traducir`` (pura) puede validar que la respuesta corresponde al pedido y que el modelo no
-usó datos posteriores al período.
+usó datos posteriores al período, si se mandó.
 
 ``metadata`` lee ``GET /v1/modelos`` y ``verificar`` controla que una versión esté
-publicada y declare la exclusión de los CUIT reservados (ADR 0009).
+publicada, declare la exclusión de los CUIT reservados (ADR 0009) y tenga la escala de
+ratings del descriptor.
 """
 
 from __future__ import annotations
@@ -51,7 +53,8 @@ class ModeloML:
 
     nombre = "modelo_ml"
     variables = {
-        "pd": Variable("proporción", "PD a 12 meses del modelo de ML que decide (de 0 a 1)"),
+        "pd": Variable("proporción", "PD al horizonte que declara el modelo de ML que decide (de 0 a 1)"),
+        "rating": Variable("texto", "Rating que asigna el modelo de ML que decide, en su propia escala"),
         "version": Variable("texto", "Modelo y versión que dio la PD (modelo@versión)"),
         "periodo_datos": Variable("entero", "Último período (AAAAMM) que usó el modelo"),
     }
@@ -62,12 +65,19 @@ class ModeloML:
         conexion: ConexionModelo,
         modelos: Sequence[tuple[str, str]],
         segmento: str,
-        periodo: int,
+        periodo: int | None = None,
     ):
+        """Sin ``periodo`` el modelo usa el último disponible; con él, no puede usar datos posteriores
+        (para simulaciones y backtests)."""
         self.cliente = cliente
         self.conexion = conexion
         self.pedidos = [
-            {"segmento": segmento, "periodo": periodo, "modelo": modelo, "version": version}
+            {
+                "segmento": segmento,
+                **({"periodo": periodo} if periodo is not None else {}),
+                "modelo": modelo,
+                "version": version,
+            }
             for modelo, version in dict.fromkeys(modelos)
         ]
 
@@ -131,18 +141,23 @@ def _traducir_una(respuesta: Mapping[str, Any]) -> dict[str, Any]:
         return no_disponible("respuesta fuera de contrato: falta la pd")
     if not 0 <= pd <= 1:
         return no_disponible(f"respuesta fuera de contrato: pd {pd} fuera de [0, 1]")
+    rating = cuerpo.get("rating")
+    if not isinstance(rating, str) or not rating:
+        return no_disponible("respuesta fuera de contrato: falta el rating")
     if (cuerpo.get("modelo"), cuerpo.get("version")) != (pedido["modelo"], pedido["version"]):
         respondido = f"{cuerpo.get('modelo')}@{cuerpo.get('version')}"
         return no_disponible(f"respondió {respondido} y se pidió {pedido['modelo']}@{pedido['version']}")
     periodo_datos = cuerpo.get("periodo_datos")
-    if not isinstance(periodo_datos, int) or periodo_datos > pedido["periodo"]:
+    if not isinstance(periodo_datos, int) or isinstance(periodo_datos, bool):
+        return no_disponible("respuesta fuera de contrato: falta el periodo_datos")
+    if "periodo" in pedido and periodo_datos > pedido["periodo"]:
         return no_disponible(f"usa datos de {periodo_datos}, posteriores al período pedido ({pedido['periodo']})")
     return {
         "estado": "disponible",
         "pd": pd,
+        "rating": rating,
         "version": f"{pedido['modelo']}@{pedido['version']}",
         "periodo_datos": periodo_datos,
-        "factores": list(cuerpo.get("factores") or [])[:10],
     }
 
 
@@ -166,8 +181,18 @@ def metadata(cliente: httpx.Client, conexion: ConexionModelo, timeout: float = 5
     return [m for m in modelos if isinstance(m, dict)]
 
 
-def verificar(modelos: Sequence[Mapping[str, Any]], modelo: str, version: str) -> list[str]:
-    """Los problemas de una versión según la metadata del servicio. Vacía si está todo bien."""
+def verificar(
+    modelos: Sequence[Mapping[str, Any]],
+    modelo: str,
+    version: str,
+    ratings: Sequence[str] | None = None,
+    horizonte_meses: int | None = None,
+) -> list[str]:
+    """Los problemas de una versión según la metadata del servicio. Vacía si está todo bien.
+
+    ``ratings`` es la escala del descriptor: si el servicio publica otra, la política podría recibir
+    ratings que no cubre. ``horizonte_meses`` es el del descriptor: si el servicio publica otro, el
+    monitoreo compararía la PD contra el default de otra ventana."""
     publicada = next((m for m in modelos if (m.get("modelo"), m.get("version")) == (modelo, version)), None)
     if publicada is None:
         return [f"el servicio no publica {modelo}@{version}"]
@@ -179,4 +204,16 @@ def verificar(modelos: Sequence[Mapping[str, Any]], modelo: str, version: str) -
             f"{modelo}@{version} excluyó los CUIT reservados con {exclusion.get('regla')} al "
             f"{exclusion.get('porcentaje')} %, y la demo usa {REGLA} al {PORCENTAJE_RESERVADO} % (ADR 0009)"
         ]
-    return []
+    avisos = []
+    publicados = publicada.get("ratings")
+    if ratings is not None and publicados is not None and list(publicados) != list(ratings):
+        avisos.append(
+            f"{modelo}@{version} publica los ratings {', '.join(map(str, publicados))} y el descriptor "
+            f"declara {', '.join(ratings)}"
+        )
+    horizonte = publicada.get("horizonte_meses")
+    if horizonte_meses is not None and horizonte is not None and horizonte != horizonte_meses:
+        avisos.append(
+            f"{modelo}@{version} publica una PD a {horizonte} meses y el descriptor declara {horizonte_meses}"
+        )
+    return avisos

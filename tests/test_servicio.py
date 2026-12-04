@@ -45,9 +45,12 @@ def test_alta_y_evaluacion(reglas_pyme):
 
     guardada = servicio.repositorio.evaluacion(evaluacion_id)
     assert guardada.evaluacion.solicitud.cuit == CUIT_PYME  # normalizado
-    assert guardada.evaluacion.version_reglas == "pyme.v3"
+    assert guardada.evaluacion.version_reglas == "pyme.v4"
     assert guardada.evaluacion.veredicto is Veredicto.APROBADO
-    assert {s.fuente for s in guardada.evaluacion.snapshots} >= {"cendeu", "bureau", "documentos"}
+    assert {s.fuente for s in guardada.evaluacion.snapshots} >= {"cendeu", "modelo_ml", "documentos"}
+    # decide cendeu-pyme, a 6 meses; el scorecard en sombra no consulta el bureau, que es pago
+    assert guardada.evaluacion.rating == "C" and guardada.evaluacion.horizonte_meses == 6
+    assert "bureau" not in {s.fuente for s in guardada.evaluacion.snapshots}
 
 
 def test_evalua_con_las_reglas_de_la_base_aunque_falten_los_yaml(tmp_path: Path):
@@ -99,9 +102,16 @@ def test_un_cuit_mal_formado_se_carga_y_el_motor_lo_rechaza():
     assert veredicto.motivos[0].startswith("identificacion_invalida")
 
 
+def _decide_el_scorecard(servicio):
+    """Vuelve a publicar la v3, donde decide el scorecard y el bureau (pago) se consulta."""
+    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "decide el scorecard", base=4)
+    return servicio
+
+
 def test_reevaluar_reutiliza_el_bureau_de_la_misma_solicitud():
     reloj = Reloj()
     servicio, fabrica = armar(reloj=reloj)
+    _decide_el_scorecard(servicio)
     id = servicio.alta(CUIT_PYME, "pyme", 10_000_000, 12, DOCUMENTOS_PYME)
 
     servicio.evaluar(id)
@@ -119,6 +129,7 @@ def test_reevaluar_reutiliza_el_bureau_de_la_misma_solicitud():
 
 def test_otra_solicitud_no_reutiliza_el_bureau():
     servicio, fabrica = armar()
+    _decide_el_scorecard(servicio)
     for _ in range(2):
         servicio.evaluar(servicio.alta(CUIT_PYME, "pyme", 10_000_000, 12, DOCUMENTOS_PYME))
 
@@ -136,7 +147,8 @@ def test_badlar_caida_usa_el_ultimo_valor_de_otra_evaluacion():
     ).evaluacion
 
     assert evaluacion.veredicto is Veredicto.APROBADO
-    assert evaluacion.oferta.tasa_nominal_anual == 30.0 + 6  # BADLAR guardada + spread A
+    # BADLAR guardada + spread C (config/politica_spreads.yaml)
+    assert evaluacion.oferta.tasa_nominal_anual == 30.0 + 5.9
     badlar = next(s for s in evaluacion.snapshots if s.fuente == "badlar")
     assert badlar.origen == "ultimo_guardado"
 
@@ -185,7 +197,8 @@ def test_el_archivo_de_casos_versionado_carga():
 def test_texto_de_reglas():
     reglas, texto, metricas = armar()[0].texto_reglas("pyme")
 
-    assert reglas.id == "pyme.v3" and "killers:" in texto and metricas["auc"] > 0.6
+    assert reglas.id == "pyme.v4" and "killers:" in texto
+    assert metricas is None  # decide un modelo de ML: sus métricas las publica su repositorio
 
 
 # --- agentes ---------------------------------------------------------------

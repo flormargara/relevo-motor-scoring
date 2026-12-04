@@ -103,7 +103,7 @@ class EvaluacionSalida(BaseModel):
 
 class RatingSalida(BaseModel):
     rating: str
-    pd_hasta: float
+    pd_hasta: float | None = Field(description="Tope de PD; null si el rating lo asigna un modelo de ML externo")
 
 
 class VariableSalida(BaseModel):

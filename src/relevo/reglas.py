@@ -17,6 +17,7 @@ from typing import Any
 
 import yaml
 
+from relevo.cartera import HORIZONTE_MESES
 from relevo.condiciones import CondicionInvalida, Expresion
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -74,7 +75,7 @@ class Caracteristica:
 @dataclass(frozen=True)
 class Rating:
     nombre: str
-    pd_hasta: float
+    pd_hasta: float | None  # None en un modelo externo: el rating lo asigna el modelo (ADR 0010)
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,7 @@ class Scorecard:
     si_no_disponible: str = "continuar"
     externo: ModeloExterno | None = None
     ratings: tuple[Rating, ...] = ()
+    horizonte_meses: int = HORIZONTE_MESES  # en cuántos meses se mide el default de la PD
 
     @property
     def id(self) -> str:
@@ -112,7 +114,9 @@ class Scorecard:
         return self.externo.id if self.externo else self.modelo
 
     def rating_para(self, pd: float) -> str:
-        return next(r.nombre for r in self.ratings if pd <= r.pd_hasta)
+        if self.externo:
+            raise ValueError(f"{self.externo.id}: el rating lo asigna el modelo, no se calcula con la PD")
+        return next(r.nombre for r in self.ratings if pd <= r.pd_hasta)  # type: ignore[operator]
 
     def pd(self, puntos: float) -> float:
         """Escala estándar: odds (buenos/malos) se duplican cada `pdo` puntos."""
@@ -162,6 +166,9 @@ class Reglas:
     split: tuple[Brazo, ...] = ()  # varios modelos que se reparten las solicitudes
     sombra: tuple[Scorecard, ...] = ()  # se calculan y se guardan, no deciden
     semilla: str = ""  # del reparto del split
+    # Política propia de un modelo que decide (p. ej. el scorecard del split, que conserva la v3).
+    # Si el modelo no tiene bloque, aplica `politica`.
+    politicas_por_modelo: tuple[tuple[str, Politica], ...] = ()
 
     @property
     def id(self) -> str:
@@ -171,6 +178,10 @@ class Reglas:
     def decisores(self) -> tuple[Scorecard, ...]:
         """Los modelos que pueden decidir: los del split, o el scorecard."""
         return tuple(b.scorecard for b in self.split) or (self.scorecard,)
+
+    def politica_para(self, decisor: Scorecard) -> Politica:
+        """La política que aplica al modelo que decidió para un solicitante."""
+        return dict(self.politicas_por_modelo).get(decisor.modelo, self.politica)
 
     @property
     def modelos_externos(self) -> tuple[ModeloExterno, ...]:
@@ -261,7 +272,9 @@ def reglas_desde_dict(datos: Any, directorio_modelos: Path = DIRECTORIO_MODELOS)
     if "ratings" in d.datos:
         raise ReglasInvalidas("ratings: los define el modelo del scorecard, no las reglas")
     scorecard, split, sombra, semilla = _scorecard(d.dict("scorecard"), directorio_modelos)
-    ratings = scorecard.ratings
+    # con un split, los ratings de todos los modelos que pueden decidir: la política decide cómo usarlos
+    decisores = tuple(b.scorecard for b in split) or (scorecard,)
+    ratings = tuple({r.nombre: r for s in decisores for r in s.ratings}.values())
     nombres = tuple(r.nombre for r in ratings)
     return Reglas(
         # `segmento:` es el nombre viejo de la clave, en las versiones importadas antes del ADR 0007
@@ -275,7 +288,24 @@ def reglas_desde_dict(datos: Any, directorio_modelos: Path = DIRECTORIO_MODELOS)
         split=split,
         sombra=sombra,
         semilla=semilla,
+        politicas_por_modelo=_politicas_por_modelo(
+            d.dict("politica_por_modelo") if "politica_por_modelo" in d.datos else {}, decisores or (scorecard,)
+        ),
     )
+
+
+def _politicas_por_modelo(datos: dict, decisores: tuple[Scorecard, ...]) -> tuple[tuple[str, Politica], ...]:
+    """Una política por modelo que decide, con los ratings de ese modelo (no los de la unión del split)."""
+    por_modelo = {s.modelo: s for s in decisores}
+    resultado = []
+    for nombre, bloque in datos.items():
+        if nombre not in por_modelo:
+            raise ReglasInvalidas(f"politica_por_modelo: {nombre!r} no es un modelo que decide en este flujo")
+        if not isinstance(bloque, dict):
+            raise ReglasInvalidas(f"politica_por_modelo.{nombre}: tiene que ser un mapa con la política")
+        ratings = tuple(r.nombre for r in por_modelo[nombre].ratings)
+        resultado.append((nombre, _politica(bloque, ratings)))
+    return tuple(resultado)
 
 
 _FALTA = object()
@@ -373,13 +403,27 @@ def _ratings(items: list, donde: str) -> tuple[Rating, ...]:
     return ratings
 
 
+def _ratings_externos(items: list, donde: str) -> tuple[Rating, ...]:
+    """La escala de un modelo externo: solo los nombres, en orden. Los cortes son del modelo, que
+    asigna el rating y lo devuelve junto con la PD (ADR 0010)."""
+    if not items:
+        raise ReglasInvalidas(f"{donde}: ratings no puede estar vacío")
+    if not all(isinstance(n, str) and n for n in items):
+        raise ReglasInvalidas(
+            f"{donde}: los ratings de un modelo externo son solo nombres; los cortes los aplica el modelo"
+        )
+    if len(set(items)) != len(items):
+        raise ReglasInvalidas(f"{donde}: ratings repetidos")
+    return tuple(Rating(nombre=n, pd_hasta=None) for n in items)
+
+
 def _scorecard(
     datos: dict, directorio_modelos: Path
 ) -> tuple[Scorecard, tuple[Brazo, ...], tuple[Scorecard, ...], str]:
     """El modelo que decide (o el split entre varios) y los modelos en sombra (ADR 0007 y 0010).
 
-    Los ratings son de cada modelo, no de las reglas. Los modelos que pueden decidir tienen que
-    tener los mismos ratings, porque la política decide por rating; los de sombra no."""
+    Los ratings son de cada modelo, no de las reglas, y cada modelo puede tener su escala. La
+    política tiene que cubrir los ratings de todos los modelos que pueden decidir."""
     d = _Lector(datos, "scorecard")
     if ("modelo" in d.datos) == ("split" in d.datos):
         raise ReglasInvalidas("scorecard: tiene que tener modelo o split (uno de los dos)")
@@ -408,9 +452,6 @@ def _scorecard(
             f"scorecard: con un modelo externo ({externos}) si_no_disponible tiene que ser derivar o rechazar"
         )
     decisores = [replace(modelos[n], si_no_disponible=si_no_disponible) for n in nombres]
-    ratings = {tuple(r.nombre for r in s.ratings) for s in decisores}
-    if len(ratings) > 1:
-        raise ReglasInvalidas("scorecard.split: los modelos tienen que tener los mismos ratings")
     split = tuple(Brazo(s, p) for s, p in zip(decisores, pesos, strict=False)) if pesos else ()
     semilla = d.texto("semilla", "") or ("split:" + ",".join(nombres) if split else "")
     return decisores[0], split, tuple(modelos[n] for n in en_sombra), semilla
@@ -425,13 +466,17 @@ def _modelo(nombre: str, directorio_modelos: Path) -> Scorecard:
         modelo = _Lector(json.loads(archivo.read_text(encoding="utf-8")), f"modelo {nombre}")
     except json.JSONDecodeError as error:
         raise ReglasInvalidas(f"modelo {nombre}: JSON inválido: {error}") from None
-    ratings = _ratings(modelo.lista("ratings"), f"modelo {nombre}")
     provisional = bool(modelo.datos.get("provisional", False))
+    horizonte = modelo.entero("horizonte_meses") if "horizonte_meses" in modelo.datos else HORIZONTE_MESES
+    if horizonte <= 0:
+        raise ReglasInvalidas(f"modelo {nombre}: horizonte_meses tiene que ser positivo")
     if modelo.datos.get("tipo") == "externo":
         externo = ModeloExterno(modelo=modelo.texto("modelo"), version=str(modelo.datos.get("version", "")))
         if not externo.version:
             raise ReglasInvalidas(f"modelo {nombre}: falta la versión")
-        return Scorecard(nombre, provisional, 0, 1, 1, (), externo=externo, ratings=ratings)
+        ratings = _ratings_externos(modelo.lista("ratings"), f"modelo {nombre}")
+        return Scorecard(nombre, provisional, 0, 1, 1, (), externo=externo, ratings=ratings, horizonte_meses=horizonte)
+    ratings = _ratings(modelo.lista("ratings"), f"modelo {nombre}")
     escala = modelo.sub("escala")
     caracteristicas = tuple(
         _caracteristica(item, f"modelo {nombre}: caracteristicas[{i}]")
@@ -447,6 +492,7 @@ def _modelo(nombre: str, directorio_modelos: Path) -> Scorecard:
         pdo=escala.numero("pdo"),
         caracteristicas=caracteristicas,
         ratings=ratings,
+        horizonte_meses=horizonte,
     )
 
 

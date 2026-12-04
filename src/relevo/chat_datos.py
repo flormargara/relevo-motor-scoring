@@ -238,17 +238,20 @@ decí que no la tenés y qué análisis habría que correr.
 - No decidís ni publicás reglas: podés sugerir qué revisar o qué simular, pero la decisión es \
 del analista. Una simulación nunca cambia las reglas vigentes; si al analista le sirve, puede \
 guardarla como borrador y publicarla desde Backoffice.
-- Monitoreo: la PD del scorecard es a 12 meses y casi ningún crédito tiene 12 meses de \
-historia, así que cada crédito aporta su PD llevada a los meses observados (hazard constante). \
-O/E mayor que 1 es que el scorecard subestima el riesgo, y es señal solo si el piso del \
+- Monitoreo: la PD es al horizonte del modelo que decidió (12 meses el scorecard, 6 el modelo \
+de la Central) y casi ningún crédito tiene esa historia, así que cada crédito aporta su PD \
+llevada a los meses observados (hazard constante), y el default se mide dentro de ese mismo \
+horizonte. pd_12m_promedio está llevada a 12 meses para comparar modelos. O/E mayor que 1 es \
+que el modelo subestima el riesgo, y es señal solo si el piso del \
 intervalo supera 1. La mora temprana (30+ días en 3 meses) anticipa el deterioro de las \
 cohortes nuevas.
 - Simulación: el motor se volvió a correr sobre los datos ya consultados, sin consultar \
 fuentes. Las solicitudes "no evaluables" necesitaban una fuente que no se consultó en su \
 momento y quedaron fuera de la comparación: mencionalas si son muchas. De "los que salen" hay \
 default real observado si tuvieron crédito. "Los que entran" nunca tuvieron crédito: solo hay \
-PD estimada, y decilo. La PD corregida multiplica la del scorecard por el O/E de su rating en \
-el monitoreo. Los cambios de una simulación son acumulativos: si al sumar un cambio el \
+PD estimada, y decilo. Las PD de la simulación están llevadas a 12 meses. La PD corregida \
+multiplica la del modelo por el O/E de su rating en el monitoreo. Los cambios de una \
+simulación son acumulativos: si al sumar un cambio el \
 resultado es igual al de la simulación anterior, ese cambio no afecta a ninguna solicitud de \
 la base; decilo así.
 - Escribí en español rioplatense, claro y concreto, en texto plano (sin markdown), en pocas \

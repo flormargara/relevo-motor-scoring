@@ -7,6 +7,7 @@ import pytest
 from test_monitoreo import _otorgada, _registro
 
 from conftest import BASE_PYME, armar_consultor, solicitud_pyme
+from relevo.cartera import pd_a_horizonte
 from relevo.dominio import Veredicto
 from relevo.monitoreo import calcular
 from relevo.motor import evaluar
@@ -43,14 +44,14 @@ def test_con_las_mismas_reglas_reproduce_las_evaluaciones(versiones):
     simulacion = _simular(versiones, casos)
 
     assert simulacion.matriz == {("APROBADO", "APROBADO"): 1, ("RECHAZADO", "RECHAZADO"): 1}
-    assert simulacion.vigente == replace(simulacion.candidata, reglas="pyme.v3")
+    assert simulacion.vigente == replace(simulacion.candidata, reglas="pyme.v4")
     assert simulacion.cambios == [] and simulacion.no_evaluables == {}
 
 
 def test_rechazar_un_rating_saca_sus_aprobadas(versiones):
     caso = _caso(versiones, "a")
     rating = caso.evaluacion.rating
-    rechazar = sorted({rating, "E"})
+    rechazar = sorted({rating, "F", "G", "H", "I", "X"})
 
     simulacion = _simular(versiones, [caso], [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": rechazar}])
 
@@ -64,7 +65,7 @@ def test_los_que_salen_traen_su_default_real(versiones):
     casos = [_caso(versiones, f"s{i}") for i in range(40)]
     otorgadas = [_otorgada(f"s{i}", casos[0].evaluacion.rating, casos[0].evaluacion.pd) for i in range(40)]
     registros = [_registro(f"s{i}", 8, {6: 90} if i < 4 else None) for i in range(40)]
-    rechazar = sorted({casos[0].evaluacion.rating, "E"})
+    rechazar = sorted({casos[0].evaluacion.rating, "F", "G", "H", "I", "X"})
 
     simulacion = _simular(
         versiones,
@@ -108,7 +109,8 @@ def test_la_pd_se_corrige_con_el_o_e_del_monitoreo(versiones):
 
     factor = simulacion.factores[rating]
     assert factor == pytest.approx(3, rel=0.01)
-    assert simulacion.vigente.pd_corregida_promedio == pytest.approx(min(1, pd * factor))
+    # la PD del modelo de la Central es a 6 meses: se lleva a 12 antes de corregirla
+    assert simulacion.vigente.pd_corregida_promedio == pytest.approx(min(1, pd_a_horizonte(pd, 6) * factor))
 
 
 def test_factores_para_ratings_sin_datos():
@@ -192,3 +194,16 @@ def test_el_repositorio_da_la_ultima_evaluacion_de_cada_solicitud(tmp_path, vers
     assert guardada.evaluacion.veredicto is Veredicto.RECHAZADO
     assert {s.fuente for s in guardada.evaluacion.snapshots} >= {"propios", "cendeu"}
     assert repo.ultimas_evaluaciones("monotributista") == []
+
+
+def test_una_fuente_que_pide_solo_la_sombra_no_deja_la_solicitud_afuera(versiones):
+    """En la v4 el bureau (pago) lo pide el scorecard del control (10 %) cuando le toca decidir.
+
+    Sin ese dato, no evaluable."""
+    caso = _caso(versiones, "a")
+    snapshots = tuple(s for s in caso.evaluacion.snapshots if s.fuente != "bureau")
+    caso = replace(caso, evaluacion=replace(caso.evaluacion, snapshots=snapshots))
+
+    simulacion = _simular(versiones, [caso])
+
+    assert simulacion.no_evaluables == {"bureau": 1} and simulacion.vigente.evaluadas == 0

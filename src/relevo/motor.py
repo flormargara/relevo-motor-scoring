@@ -52,6 +52,7 @@ class _Evaluacion:
         self.puntos: float | None = None
         self.pd: float | None = None
         self.rating: str | None = None
+        self.horizonte_meses: int | None = None
         self.decisor = reglas.asignar(solicitud.cuit)  # el modelo que decide (con split, el que le tocó)
         self.variables_solicitud = {
             "cuit": identificacion.normalizar(solicitud.cuit),
@@ -155,12 +156,14 @@ class _Evaluacion:
         self.puntos = total
         self.pd = scorecard.pd(total)
         self.rating = scorecard.rating_para(self.pd)
+        self.horizonte_meses = scorecard.horizonte_meses
         self._paso(
             "rating",
             "rating",
             self.rating,
             puntos=total,
             pd=self.pd,
+            horizonte_meses=scorecard.horizonte_meses,
             modelo=scorecard.modelo,
             provisional=scorecard.provisional,
             **self._split(),
@@ -184,14 +187,28 @@ class _Evaluacion:
                 f"scorecard {scorecard.externo.id}: sin PD del modelo ({error})",
             ) from None
         entrada = self._entrada_modelo(scorecard.externo.id, self._fuente)
-        self._paso("scorecard", scorecard.externo.id, "ok", valor=pd, factores=entrada.get("factores") or [])
+        rating = entrada.get("rating")
+        if rating not in {r.nombre for r in scorecard.ratings}:
+            motivo = f"rating {rating!r} fuera de la escala del descriptor"
+            self._paso(
+                "scorecard",
+                scorecard.externo.id,
+                "no evaluable",
+                valor=pd,
+                motivo=motivo,
+                accion=scorecard.si_no_disponible,
+            )
+            raise _Corte(_ACCION_A_VEREDICTO[scorecard.si_no_disponible], f"scorecard {scorecard.externo.id}: {motivo}")
+        self._paso("scorecard", scorecard.externo.id, "ok", valor=pd, rating=rating)
         self.pd = pd
-        self.rating = scorecard.rating_para(pd)
+        self.rating = rating
+        self.horizonte_meses = scorecard.horizonte_meses
         self._paso(
             "rating",
             "rating",
             self.rating,
             pd=pd,
+            horizonte_meses=scorecard.horizonte_meses,
             modelo=scorecard.modelo,
             externo=scorecard.externo.id,
             provisional=scorecard.provisional,
@@ -227,13 +244,11 @@ class _Evaluacion:
             raise SinDato(f"{scorecard.externo.id}: sin antecedentes")
         if entrada["estado"] != "disponible":
             raise _NoEvaluable(f"{scorecard.externo.id}: {entrada.get('motivo')}")
-        pd = float(entrada["pd"])
         return {
-            "pd": pd,
-            "rating": scorecard.rating_para(pd),
+            "pd": float(entrada["pd"]),
+            "rating": entrada.get("rating"),
             "modelo": scorecard.modelo,
             "externo": scorecard.externo.id,
-            "factores": entrada.get("factores") or [],
         }
 
     def _sombra_puntos(self, scorecard: Scorecard) -> dict[str, Any]:
@@ -273,7 +288,7 @@ class _Evaluacion:
         return entrada
 
     def _politica(self) -> Oferta:
-        politica = self.reglas.politica
+        politica = self.reglas.politica_para(self.decisor)
         rating = self.rating
         assert rating is not None
         if rating in politica.rechazar_ratings:
@@ -300,6 +315,7 @@ class _Evaluacion:
             "valores": valores,
             "tasa_base": tasa_base,
             "spread": politica.spread_por_rating[rating],
+            "politica": self.decisor.id,
             "tna": tna,
             "plazo": plazo,
             "cuota_maxima": round(cuota_maxima, 2),
@@ -416,6 +432,7 @@ class _Evaluacion:
             pd=self.pd,
             rating=self.rating,
             oferta=oferta,
+            horizonte_meses=self.horizonte_meses,
         )
 
 

@@ -71,7 +71,7 @@
 
 <section class="tarjeta suave" style="font-size: 13px;">
   <h2>Cómo se calcula</h2>
-  <p><strong>Esperados</strong>: la PD del scorecard es a 12 meses, y cada crédito aporta la parte que le toca por los meses que lleva observados, suponiendo hazard constante: 1 − (1 − PD)<sup>meses/12</sup>. <strong>Observados</strong>: créditos con 90 días de mora o más en sus primeros 12 meses. Los créditos con menos de 3 meses no entran, porque todavía no pueden llegar a 90 días.</p>
+  <p><strong>Esperados</strong>: la PD es al horizonte H del modelo que decidió (12 meses el scorecard, 6 el modelo de la Central), y cada crédito aporta la parte que le toca por los meses que lleva observados, hasta H, suponiendo hazard constante: 1 − (1 − PD)<sup>meses/H</sup>. <strong>Observados</strong>: créditos con 90 días de mora o más en sus primeros H meses. La columna PD está llevada a 12 meses para poder comparar modelos con distinto horizonte. Los créditos con menos de 3 meses no entran, porque todavía no pueden llegar a 90 días.</p>
   <p><strong>O/E</strong> mayor que 1 quiere decir que el scorecard subestima el riesgo. Es <em>desvío</em> desde 1,2 y <em>subestima</em> desde 1,5, solo si el piso del intervalo supera 1; con menos de 30 créditos no se opina. <strong>Mora temprana</strong>: créditos con 30 días o más de mora en los primeros 3 meses; anticipa el deterioro de las cohortes que todavía no maduraron.</p>
 </section>
 {% endif %}

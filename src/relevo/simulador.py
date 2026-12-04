@@ -10,9 +10,11 @@ comparación; se informa cuántas son y por qué fuente.
 Compara las dos políticas en:
 
 - **Volumen**: aprobadas, derivadas, rechazadas, tasa de aprobación y monto ofrecido.
-- **Riesgo esperado a 12 meses** de lo aprobado, con la PD del scorecard y con la PD
-  corregida por el O/E que el monitoreo mide en cada rating (el scorecard puede estar
-  descalibrado). Es una estimación: vale igual para las dos políticas.
+- **Riesgo esperado a 12 meses** de lo aprobado, con la PD del modelo que decide y con la PD
+  corregida por el O/E que el monitoreo mide en cada rating (el modelo puede estar
+  descalibrado). Es una estimación: vale igual para las dos políticas. Una PD a otro
+  horizonte (el modelo de la Central es a 6 meses) se lleva a 12 con hazard constante, para
+  que las dos políticas se comparen en la misma escala.
 - **Los que salen** (aprobados hoy que la candidata no aprueba): de los que tuvieron
   crédito, su default real observado.
 - **Los que entran** (no aprobados hoy que la candidata aprueba): no tuvieron crédito, así
@@ -24,9 +26,9 @@ from __future__ import annotations
 import copy
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from relevo.cartera import RegistroCartera
+from relevo.cartera import HORIZONTE_MESES, RegistroCartera, pd_a_horizonte
 from relevo.consultor import NoDisponible, ResultadoFuente, Snapshot
 from relevo.diff_reglas import Cambio
 from relevo.dominio import Evaluacion, Veredicto
@@ -118,6 +120,9 @@ def simular(
     registros = list(registros)
     factores = factores_de_correccion(calcular(otorgadas, registros).por_rating)
 
+    # Una fuente que piden solo los modelos en sombra no deja la solicitud afuera: la sombra no decide,
+    # y los snapshots de antes de agregarla no la tienen.
+    deciden = set(replace(vigente, sombra=()).fuentes) | set(replace(candidata, sombra=()).fuentes)
     corridas: list[_Corrida] = []
     no_evaluables: Counter[str] = Counter()
     for caso in casos:
@@ -125,8 +130,9 @@ def simular(
         consultor = ConsultorDeSnapshots(evaluacion.snapshots)
         con_vigente = evaluar(evaluacion.solicitud, vigente, consultor)
         con_candidata = evaluar(evaluacion.solicitud, candidata, consultor)
-        if consultor.faltantes:
-            no_evaluables.update(dict.fromkeys(consultor.faltantes, 1))
+        faltantes = [f for f in consultor.faltantes if f in deciden]
+        if faltantes:
+            no_evaluables.update(dict.fromkeys(faltantes, 1))
             continue
         corridas.append(_Corrida(caso.solicitud_id, con_vigente, con_candidata))
 
@@ -140,7 +146,7 @@ def simular(
             derivadas=sum(e.veredicto is Veredicto.DERIVAR for e in evaluaciones),
             rechazadas=sum(e.veredicto is Veredicto.RECHAZADO for e in evaluaciones),
             monto=sum(e.oferta.monto for e in aprobadas if e.oferta),
-            pd_promedio=_promedio(e.pd for e in aprobadas),
+            pd_promedio=_promedio(_pd_12m(e) for e in aprobadas),
             pd_corregida_promedio=_promedio(_corregida(e, factores) for e in aprobadas),
             aprobadas_por_rating=dict(sorted(Counter(e.rating for e in aprobadas if e.rating).items())),
         )
@@ -153,7 +159,7 @@ def simular(
         grupo = calcular(reales, registros).total if reales else None
         return Movimiento(
             solicitudes=len(seleccion),
-            pd_promedio=_promedio(e.pd for e in evaluaciones),
+            pd_promedio=_promedio(_pd_12m(e) for e in evaluaciones),
             pd_corregida_promedio=_promedio(_corregida(e, factores) for e in evaluaciones),
             con_credito=grupo if grupo and grupo.creditos else None,
         )
@@ -185,11 +191,19 @@ def _aprueba(evaluacion: Evaluacion) -> bool:
     return evaluacion.veredicto is Veredicto.APROBADO and evaluacion.oferta is not None
 
 
-def _corregida(evaluacion: Evaluacion, factores: Mapping[str, float]) -> float | None:
+def _pd_12m(evaluacion: Evaluacion) -> float | None:
+    """La PD llevada a 12 meses; las evaluaciones sin horizonte son del scorecard, a 12 meses."""
     if evaluacion.pd is None:
         return None
+    return pd_a_horizonte(evaluacion.pd, evaluacion.horizonte_meses or HORIZONTE_MESES)
+
+
+def _corregida(evaluacion: Evaluacion, factores: Mapping[str, float]) -> float | None:
+    pd = _pd_12m(evaluacion)
+    if pd is None:
+        return None
     factor = factores.get(evaluacion.rating or "", factores.get("*", 1.0))
-    return min(1.0, evaluacion.pd * factor)
+    return min(1.0, pd * factor)
 
 
 def _promedio(valores: Iterable[float | None]) -> float | None:

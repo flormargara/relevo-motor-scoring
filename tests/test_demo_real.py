@@ -4,6 +4,7 @@ import sqlite3
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
 from relevo.cartera import CarteraEnArchivos
 from relevo.consultor import Disponible, SinAntecedentes
@@ -18,6 +19,8 @@ from relevo.demo_real import (
     sql_reservado,
 )
 from relevo.fuentes.cendeu import Cendeu
+from relevo.fuentes.modelo_ml import ConexionModelo
+from relevo.modelo_prueba import crear_app as crear_app_modelo
 from relevo.repositorio import Repositorio
 
 PYME = "30712345671"
@@ -129,6 +132,7 @@ BADLAR = {
 }
 
 
+@pytest.mark.filterwarnings("ignore:You should not use the .timeout. argument")
 def test_construye_evaluaciones_fechadas_y_cartera_con_mora_real(tmp_path, arca, igj):
     # al día cuando pide, y después se atrasa
     se_atrasa = [Deuda(p, "BANCO A", 1, 300.0) for p in (202509, 202510, 202511)] + [
@@ -145,6 +149,7 @@ def test_construye_evaluaciones_fechadas_y_cartera_con_mora_real(tmp_path, arca,
     conteo = construir(
         repo, extraccion, BADLAR, pyme_por_periodo=1, mono_por_periodo=1, hasta=date(2026, 1, 31),
         destino_cartera=tmp_path / "cartera", arca=arca, igj=igj,
+        conexion_modelo=ConexionModelo("http://testserver"), http_modelo=TestClient(crear_app_modelo()),
     )  # fmt: skip
 
     assert conteo["pyme"] == 2 and conteo["monotributista"] == 1  # SIN_DEUDA no es monotributista
@@ -155,6 +160,9 @@ def test_construye_evaluaciones_fechadas_y_cartera_con_mora_real(tmp_path, arca,
     cendeu = next(s for s in guardada.evaluacion.snapshots if s.fuente == "cendeu")
     assert cendeu.resultado.variables["peor_situacion_12m"] == 2
     assert cendeu.consultado_en == guardada.creada_en
+    modelo = next(s for s in guardada.evaluacion.snapshots if s.fuente == "modelo_ml")
+    (respuesta,) = modelo.crudo["respuestas"]
+    assert respuesta["pedido"]["periodo"] == 202509  # el modelo no ve datos posteriores a la observación
     cheques = next(s for s in guardada.evaluacion.snapshots if s.fuente == "cheques")
     assert isinstance(cheques.resultado, SinAntecedentes)  # supuesto de la demo: el bucket no tiene cheques
 

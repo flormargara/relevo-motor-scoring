@@ -36,7 +36,7 @@ def versiones():
 
 
 def _reglas(versiones, **scorecard):
-    contenido = versiones.contenido("pyme")
+    contenido = versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"si_no_disponible": "derivar", **scorecard}
     return versiones.candidata("pyme", contenido)[0]
 
@@ -95,26 +95,30 @@ def test_sombra_con_modelos_de_puntos_y_de_ml(versiones):
     ],
 )
 def test_splits_y_sombras_invalidos(versiones, scorecard, error):
-    contenido = versiones.contenido("pyme")
+    contenido = versiones.contenido("pyme", 3)
     contenido["scorecard"] = scorecard
     with pytest.raises(ReglasInvalidas, match=error):
         versiones.candidata("pyme", contenido)
 
 
-def test_los_modelos_del_split_tienen_que_tener_los_mismos_ratings(tmp_path, versiones):
+def test_los_modelos_del_split_pueden_tener_escalas_distintas(tmp_path, versiones):
+    """Cada modelo trae su escala; la política tiene que cubrir los ratings de todos los que deciden."""
     shutil.copytree(DIRECTORIO_MODELOS, tmp_path, dirs_exist_ok=True)
     otro = json.loads((tmp_path / V2).read_text())
-    otro["ratings"] = [{"rating": "X", "pd_hasta": 0.5}, {"rating": "Y", "pd_hasta": 1}]
+    otro["ratings"] = ["X", "Y"]
     (tmp_path / V2).write_text(json.dumps(otro))
-    datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme")}
+    datos = {"flujo": "pyme", "version": 9, **versiones.contenido("pyme", 3)}
     datos["scorecard"] = {"split": [{"modelo": V1, "peso": 1}, {"modelo": V2, "peso": 1}]}
 
-    with pytest.raises(ReglasInvalidas, match="mismos ratings"):
+    with pytest.raises(ReglasInvalidas, match="falta spread para el rating X"):
         reglas_desde_dict(datos, tmp_path)
+
+    datos["politica"]["spread_por_rating"] |= {"X": 5, "Y": 9}
+    assert [r.nombre for r in reglas_desde_dict(datos, tmp_path).ratings] == ["A", "B", "C", "D", "E", "X", "Y"]
 
 
 def test_el_diff_muestra_split_y_sombra(versiones):
-    vigente = versiones.reglas("pyme")
+    vigente = versiones.reglas("pyme", 3)  # la v4 ya tiene un modelo en sombra
 
     cambios = {c.que: (c.antes, c.despues) for c in diferencias(vigente, _split(versiones, sombra=[PUNTOS]))}
 
@@ -211,7 +215,7 @@ def test_una_sombra_sin_pd_no_corta_la_evaluacion(versiones):
 
 
 def test_las_reglas_ven_la_pd_del_que_decide(versiones):
-    contenido = versiones.contenido("pyme")
+    contenido = versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"split": [{"modelo": V1, "peso": 1}, {"modelo": V2, "peso": 1}]}
     contenido["derivaciones"].append({"id": "pd_alta", "descripcion": "PD alta", "condicion": "modelo_ml.pd > 0.1"})
     reglas = versiones.candidata("pyme", contenido)[0]
@@ -239,7 +243,7 @@ def test_la_traza_del_caso_muestra_la_sombra_y_el_split(versiones):
 
     assert "split: le tocó pyme-prueba@1" in etapas["rating"].resumen
     assert etapas["sombra"].resumen == "pyme-prueba@2: D · PD 15,00 %"
-    sin_sombra = flujo(evaluar(solicitud_pyme(), versiones.reglas("pyme"), armar_consultor(BASE_PYME)))
+    sin_sombra = flujo(evaluar(solicitud_pyme(), versiones.reglas("pyme", 3), armar_consultor(BASE_PYME)))
     assert "sombra" not in {e.clave for e in sin_sombra}
 
 
@@ -256,9 +260,9 @@ def test_el_consultor_real_sabe_cuales_son_pagas():
 
 def test_el_servicio_consulta_todos_los_modelos_en_una_fuente():
     servicio = _servicio(TestClient(crear_app()))
-    contenido = servicio.versiones.contenido("pyme")
+    contenido = servicio.versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"modelo": V1, "sombra": [V2], "si_no_disponible": "derivar"}
-    servicio.versiones.publicar("pyme", contenido, "test", "sombra", base=4)
+    servicio.versiones.publicar("pyme", contenido, "test", "sombra", base=5)
     id = servicio.alta(CUIT_CON_DATOS, "pyme", 10_000_000, 12, {"ventas_anuales": 240_000_000})
 
     evaluacion = servicio.repositorio.evaluacion(servicio.evaluar(id)).evaluacion
@@ -271,9 +275,9 @@ def test_el_servicio_consulta_todos_los_modelos_en_una_fuente():
 
 def test_avisos_cubren_los_modelos_en_sombra():
     servicio = _servicio(TestClient(crear_app(modelos=[{"modelo": "pyme-prueba", "version": "1", "segmento": "pyme"}])))
-    contenido = servicio.versiones.contenido("pyme")
+    contenido = servicio.versiones.contenido("pyme", 3)
     contenido["scorecard"]["sombra"] = [V2]
-    servicio.versiones.guardar_borrador("pyme", contenido, 4)
+    servicio.versiones.guardar_borrador("pyme", contenido, 5)
 
     assert servicio.avisos_modelo("pyme") == ["el servicio no publica pyme-prueba@2"]
 
