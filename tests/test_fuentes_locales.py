@@ -149,17 +149,17 @@ def test_documentos():
 
 
 def test_identidad_declarada_expone_edad_origen_y_no_validada():
-    from relevo.fuentes.identidad import IdentidadDeclarada
+    from relevo.fuentes.identidad import IdentidadPorFecha
 
-    adapter = IdentidadDeclarada(date(1986, 11, 11), hoy=lambda: HOY)
+    adapter = IdentidadPorFecha(date(1986, 11, 11), hoy=lambda: HOY)
 
     variables = consultar(adapter, "27301234568").variables
-    assert variables == {"edad": 39, "validada": False, "origen": "declarada"}
-    assert set(variables) == set(IdentidadDeclarada.variables)  # contrato con el catálogo (ADR 0007)
+    assert variables == {"edad": 39, "validada": False, "origen": "declarada", "coincide_declarada": None}
+    assert set(variables) == set(IdentidadPorFecha.variables)  # contrato con el catálogo (ADR 0007)
 
 
 def test_identidad_declarada_sin_fecha_es_sin_antecedentes():
     from relevo.consultor import SinAntecedentes
-    from relevo.fuentes.identidad import IdentidadDeclarada
+    from relevo.fuentes.identidad import IdentidadPorFecha
 
-    assert isinstance(consultar(IdentidadDeclarada(None, hoy=lambda: HOY), "27301234568"), SinAntecedentes)
+    assert isinstance(consultar(IdentidadPorFecha(None, hoy=lambda: HOY), "27301234568"), SinAntecedentes)

@@ -29,7 +29,8 @@
       <div data-segmento="pyme"><label for="ventas">Ventas anuales del balance ($)</label><input id="ventas" name="ventas_anuales" type="number" min="0" step="1"></div>
       <div data-segmento="monotributista"><label for="categoria">Categoría de monotributo</label>
         <select id="categoria" name="categoria_monotributo"><option value="">—</option>{% for c in "ABCDEFGHIJK" %}<option>{{ c }}</option>{% endfor %}</select></div>
-      <div data-segmento="monotributista"><label for="nacimiento">Fecha de nacimiento (declarada)</label><input id="nacimiento" name="fecha_nacimiento" type="date" min="1900-01-01"></div>
+      <div data-segmento="monotributista"><label for="nacimiento">Fecha de nacimiento (opcional)</label><input id="nacimiento" name="fecha_nacimiento" type="date" min="1900-01-01">
+        <p class="suave" style="margin: 4px 0 0; font-size: 13px;">Sale del padrón de ARCA por el CUIL. La que cargues se usa solo si no está ahí.</p></div>
       <div data-segmento="monotributista"><label for="antiguedad">Antigüedad de la actividad (años)</label><input id="antiguedad" name="antiguedad_actividad_anios" type="number" min="0" step="0.1"></div>
     </div>
     <label style="display: flex; gap: 8px; align-items: center; margin-top: 16px; color: var(--texto);">

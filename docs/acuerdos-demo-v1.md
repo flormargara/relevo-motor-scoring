@@ -17,7 +17,7 @@ Préstamo de capital de trabajo, cuotas fijas (sistema francés).
 | BCRA Estadísticas v4 (BADLAR, id 7) | Real, en vivo | Tasa base de la oferta |
 | IGJ (datos.jus.gob.ar) | Snapshot precargado | Existencia, baja y antigüedad de la sociedad |
 | Bureau comercial | Juguete | Score de bureau |
-| Identidad (tipo RENAPER) | Fecha de nacimiento declarada en el alta (casos precargados: juguete) | Edad; RENAPER queda para producción |
+| Identidad (tipo RENAPER) | Fecha de nacimiento del padrón de ARCA (snapshot) o, si falta, declarada en el alta (casos precargados: juguete) | Edad; RENAPER queda para producción |
 | Datos propios de la entidad | Juguete | Lista negra, historial |
 | ARCA padrón público (archivo de condición tributaria) | Snapshot precargado | Condición ante Ganancias e IVA, categoría de monotributo, empleador |
 | ARCA web services (con certificado WSAA) | **Fase 2** | Fecha de inicio y actividades |

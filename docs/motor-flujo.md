@@ -20,7 +20,7 @@ flowchart LR
         end
         subgraph INT["Internas · gratuitas"]
             PROP["propios<br/>lista negra"]
-            IDE["identidad<br/>edad declarada"]
+            IDE["identidad<br/>edad del padrón o declarada"]
             DOC["documentos<br/>agente IA lee PDFs"]
         end
         subgraph PAG["Externas · pagas"]
@@ -83,7 +83,7 @@ Colores de los inputs: gris = interno, azul = externo gratuito (API), verde = p�
 | `arca` | pública, snapshot local | gratuita | padrón público de ARCA en `data/arca.sqlite` | `inscripcion_vigente`, `categoria_monotributo`, `ganancias`, `iva`, `empleador` | PyME y monotributista |
 | `igj` | pública, snapshot local | gratuita | datos.jus.gob.ar en `data/igj.sqlite` (solo sociedades de CABA) | `dada_de_baja`, `antiguedad_anios` | PyME |
 | `propios` | interna | gratuita | lista negra de la entidad (hoy de juguete, `config/juguete.yaml`) | `lista_negra`, `creditos_previos` | PyME y monotributista |
-| `identidad` | interna | gratuita | fecha de nacimiento declarada en el alta; RENAPER queda para producción | `edad`, `validada`, `origen` | monotributista |
+| `identidad` | interna | gratuita | fecha de nacimiento del padrón de ARCA (snapshot) o, si falta, declarada en el alta; RENAPER queda para producción | `edad`, `validada`, `origen`, `coincide_declarada` | monotributista |
 | `documentos` | interna | gratuita | PDFs que el agente documental extrae, o carga manual | `ventas_anuales`, `antiguedad_actividad_anios`, `confianza_minima` | PyME y monotributista (variables distintas) |
 | `bureau` | externa | **paga** | bureau comercial (hoy de juguete) | `score` | ninguna regla v3 |
 

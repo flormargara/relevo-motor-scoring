@@ -56,11 +56,12 @@ from relevo.fuentes.arca import Arca
 from relevo.fuentes.badlar import Badlar
 from relevo.fuentes.cendeu import Cendeu, Cheques
 from relevo.fuentes.documentos import Documentos
-from relevo.fuentes.identidad import IdentidadDeclarada
+from relevo.fuentes.identidad import IdentidadPorFecha
 from relevo.fuentes.igj import SNAPSHOT_POR_DEFECTO as SNAPSHOT_IGJ
 from relevo.fuentes.igj import Igj
 from relevo.fuentes.juguete import Bureau, Propios
 from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML
+from relevo.fuentes.nacimientos import fecha_creible
 from relevo.repositorio import Repositorio
 from relevo.reservados import PORCENTAJE_RESERVADO, es_reservado, sql_reservado  # noqa: F401 (se reexportan)
 from relevo.servicio import Servicio
@@ -173,7 +174,7 @@ class Extraccion:
         return cls(
             candidatos={int(p): c for p, c in datos["candidatos"].items()},
             deudas={c: [Deuda(*fila) for fila in ds] for c, ds in datos["deudas"].items()},
-            nacimientos={c: date.fromisoformat(f) for c, f in datos["nacimientos"].items()},
+            nacimientos={c: date.fromisoformat(f) for c, f in datos["nacimientos"].items() if _fecha_valida(f)},
         )
 
 
@@ -350,7 +351,7 @@ def construir(
             Igj(igj, hoy=hoy),
             adapter_arca,
             _AdapterFijo(Bureau({}), {"score": caso.bureau, "sintetico": True}),
-            IdentidadDeclarada(guardada.fecha_nacimiento, hoy=hoy),
+            IdentidadPorFecha(guardada.fecha_nacimiento, hoy=hoy),
             _AdapterFijo(Propios({}), {"lista_negra": False, "creditos_previos": 0}),
             Documentos(guardada.documentos),
         ]
@@ -482,10 +483,7 @@ def _sumar_meses(mes: date, meses: int) -> date:
 
 
 def _fecha_valida(texto: str) -> bool:
-    try:
-        return date.fromisoformat(texto).year >= 1900
-    except ValueError:
-        return False
+    return fecha_creible(texto, date.max) is not None  # descarta los valores de relleno del padrón
 
 
 # --- CLI ----------------------------------------------------------------------------
