@@ -234,17 +234,13 @@ def test_la_traza_del_caso_muestra_la_sombra_y_el_split(versiones):
     modelos = _modelos({"pyme-prueba@1": _ok(0.03), "pyme-prueba@2": _ok(0.15, "2")})
     cuit = _cuit_para(reglas, "pyme-prueba@1")
 
-    etapas = {
-        e.clave: e
-        for e in flujo(
-            evaluar(Solicitud(cuit, "pyme", 10_000_000, 12), reglas, armar_consultor(BASE_PYME, modelo_ml=modelos))
-        )
-    }
+    evaluacion = evaluar(Solicitud(cuit, "pyme", 10_000_000, 12), reglas, armar_consultor(BASE_PYME, modelo_ml=modelos))
+    modelo = {e.clave: e for e in flujo(evaluacion, reglas)}["modelo"]
 
-    assert "split: le tocó pyme-prueba@1" in etapas["rating"].resumen
-    assert etapas["sombra"].resumen == "pyme-prueba@2: D · PD 15,00 %"
+    assert "pyme-prueba@1 (le tocó por split, 50 %)" in modelo.resumen
+    assert [(i.regla, i.descripcion) for i in modelo.no_decidieron] == [("pyme-prueba@2", "D · PD 15,00 % a 12 meses")]
     sin_sombra = flujo(evaluar(solicitud_pyme(), versiones.reglas("pyme", 3), armar_consultor(BASE_PYME)))
-    assert "sombra" not in {e.clave for e in sin_sombra}
+    assert next(e for e in sin_sombra if e.clave == "modelo").no_decidieron == ()
 
 
 # --- consultor y servicio --------------------------------------------------------------------

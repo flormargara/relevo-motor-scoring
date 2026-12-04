@@ -18,6 +18,23 @@
   {%- if d.valores %}<div>{% for k, v in d.valores.items() %}<code>{{ k }} = {{ v | numero }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif -%}
 {%- endmacro %}
 
+{% macro reglas_de(items) %}
+      <ul class="reglas">
+      {% for item in items %}
+        {% set puntos = item.paso.detalle.puntos if item.paso.etapa == "scorecard" else none %}
+        <li>
+          <details>
+            <summary title="{{ item.descripcion }}"><span class="punto {{ item.resultado | replace(' ', '-') | replace('(', '') | replace(')', '') }}"></span><span class="regla">{{ item.regla | replace("_", " ") }}</span><span class="res">{% if item.paso.etapa == "sombra" and item.descripcion %}{{ item.descripcion }}{% elif puntos is not none and puntos is defined %}{{ puntos | numero }} puntos{% if item.resultado != "ok" %} · {{ item.resultado }}{% endif %}{% else %}{{ item.resultado }}{% endif %}</span></summary>
+            <div class="det">
+              {% if item.descripcion %}<div>{{ item.descripcion }}</div>{% endif %}
+              <div class="suave">{{ detalle(item.paso.detalle) }}</div>
+            </div>
+          </details>
+        </li>
+      {% endfor %}
+      </ul>
+{% endmacro %}
+
 {% block contenido %}
 <p class="suave" style="margin: 0 0 4px;"><a href="/">← Histórico</a></p>
 <div class="acciones" style="justify-content: space-between; align-items: flex-start;">
@@ -145,20 +162,11 @@
       <div class="nodo">{{ loop.index }}</div>
       <div class="cuerpo">
       <div class="cabeza"><strong>{{ etapa.nombre }}</strong><span class="resumen-etapa">{{ etapa.resumen }}</span></div>
-      {% if etapa.items and etapa.clave not in ("rating", "veredicto") %}
-      <ul class="reglas">
-      {% for item in etapa.items %}
-        <li>
-          <details>
-            <summary title="{{ item.descripcion }}"><span class="punto {{ item.resultado | replace(' ', '-') | replace('(', '') | replace(')', '') }}"></span><span class="regla">{{ item.regla | replace("_", " ") }}</span><span class="res">{{ item.resultado }}</span></summary>
-            <div class="det">
-              {% if item.descripcion %}<div>{{ item.descripcion }}</div>{% endif %}
-              <div class="suave">{{ detalle(item.paso.detalle) }}</div>
-            </div>
-          </details>
-        </li>
-      {% endfor %}
-      </ul>
+      {% if etapa.detalle %}<div class="suave">{{ etapa.detalle }}</div>{% endif %}
+      {% if etapa.items and etapa.clave != "veredicto" %}{{ reglas_de(etapa.items) }}{% endif %}
+      {% if etapa.no_decidieron %}
+      <div class="suave" style="margin-top: 8px;">No decidieron, solo para comparar:</div>
+      {{ reglas_de(etapa.no_decidieron) }}
       {% endif %}
       </div>
     </li>

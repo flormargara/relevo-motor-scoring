@@ -233,15 +233,15 @@ def _limpiar(texto: str) -> str:
 
 # --- traza como flujo -------------------------------------------------------
 
+# Cada paso de la pantalla con las etapas de la traza que junta. El motor registra el modelo en tres
+# (scorecard, rating y sombra), pero es un solo paso: un modelo evalúa y los otros sirven para comparar.
 ETAPAS = (
-    ("fuente", "Fuentes"),
-    ("killer", "Killers"),
-    ("derivacion", "Derivaciones"),
-    ("scorecard", "Scorecard"),
-    ("rating", "Rating"),
-    ("sombra", "Modelos en sombra"),
-    ("politica", "Política"),
-    ("veredicto", "Veredicto"),
+    ("fuente", "Fuentes", ("fuente",)),
+    ("killer", "Killers", ("killer",)),
+    ("derivacion", "Derivaciones", ("derivacion",)),
+    ("modelo", "Modelo", ("scorecard", "rating", "sombra")),
+    ("politica", "Política", ("politica",)),
+    ("veredicto", "Veredicto", ("veredicto",)),
 )
 _PROBLEMA = {"no evaluable", "no disponible", "disponible (desactualizada)"}
 
@@ -261,6 +261,8 @@ class Etapa:
     estado: str  # ok | alerta | corta | no-alcanzada
     resumen: str
     items: tuple[Item, ...]
+    detalle: str = ""  # solo en el paso Modelo: cómo se llegó al resultado
+    no_decidieron: tuple[Item, ...] = ()  # solo en el paso Modelo: los de sombra y los otros del split
 
 
 def flujo(evaluacion: Evaluacion, reglas: Reglas | None = None) -> list[Etapa]:
@@ -269,13 +271,14 @@ def flujo(evaluacion: Evaluacion, reglas: Reglas | None = None) -> list[Etapa]:
     if reglas is not None:
         descripciones = {r.id: r.descripcion for r in (*reglas.killers, *reglas.derivaciones)}
     etapas = []
-    for clave, nombre in ETAPAS:
-        pasos = [p for p in evaluacion.traza if p.etapa == clave]
+    for clave, nombre, de_la_traza in ETAPAS:
+        pasos = [p for p in evaluacion.traza if p.etapa in de_la_traza]
         items = tuple(Item(p.regla, descripciones.get(p.regla, ""), p.resultado, p) for p in pasos)
-        if not pasos and clave == "sombra":
-            continue  # solo aparece si las reglas tienen modelos en sombra o split (ADR 0010)
         if not pasos:
             etapas.append(Etapa(clave, nombre, "no-alcanzada", "no se llegó: ya estaba decidida", items))
+            continue
+        if clave == "modelo":
+            etapas.append(_etapa_modelo(nombre, pasos, evaluacion, reglas))
             continue
         estado, resumen = _estado(clave, pasos, evaluacion)
         etapas.append(Etapa(clave, nombre, estado, resumen, items))
@@ -285,7 +288,6 @@ def flujo(evaluacion: Evaluacion, reglas: Reglas | None = None) -> list[Etapa]:
 def _estado(clave: str, pasos: list[Paso], evaluacion: Evaluacion) -> tuple[str, str]:
     resultados = [p.resultado for p in pasos]
     problemas = sum(r in _PROBLEMA for r in resultados)
-    sin_dato = resultados.count("sin dato")
     match clave:
         case "fuente":
             consultadas = f"{len(pasos)} consultadas"
@@ -303,34 +305,6 @@ def _estado(clave: str, pasos: list[Paso], evaluacion: Evaluacion) -> tuple[str,
             if saltan or problemas:
                 return "alerta", f"deriva ({saltan + problemas})"
             return "ok", "ninguna salta"
-        case "scorecard" if any("@" in p.regla for p in pasos):  # modelo de ML externo (ADR 0010)
-            paso = pasos[-1]
-            if paso.resultado != "ok":
-                return "corta", f"{paso.regla}: {paso.resultado}"
-            return "ok", f"modelo de ML {paso.regla} · PD {porcentaje(paso.detalle.get('valor'))}"
-        case "scorecard":
-            total = sum(float(p.detalle.get("puntos") or 0) for p in pasos)
-            faltan = problemas + sin_dato
-            resumen = f"{numero(total)} puntos" + (f" · {faltan} sin dato" if faltan else "")
-            return ("alerta" if faltan else "ok"), resumen
-        case "sombra":
-            partes = [
-                f"{p.regla}: {p.detalle.get('rating')} · PD {porcentaje(p.detalle.get('pd'))}"
-                if p.resultado == "ok"
-                else f"{p.regla}: {p.resultado}"
-                for p in pasos
-            ]
-            return ("alerta" if problemas + sin_dato else "ok"), " | ".join(partes)
-        case "rating":
-            paso = pasos[-1]
-            resumen = f"{paso.resultado} · PD {porcentaje(paso.detalle.get('pd'))}"
-            if split := paso.detalle.get("split"):
-                resumen += f" · split: le tocó {split['asignado']}"
-            politica = {p.resultado for p in evaluacion.traza if p.etapa == "politica" and p.regla == "rating"}
-            if "rechaza" in politica:
-                return "corta", resumen
-            # A–C sin observaciones; D o peor (o una derivación de la política) en alerta
-            return ("alerta" if "deriva" in politica or paso.resultado >= "D" else "ok"), resumen
         case "politica":
             ultimo = pasos[-1]
             if ultimo.resultado == "ofrece":
@@ -343,7 +317,71 @@ def _estado(clave: str, pasos: list[Paso], evaluacion: Evaluacion) -> tuple[str,
             return {"APROBADO": "ok", "DERIVAR": "alerta"}.get(veredicto, "corta"), veredicto
 
 
+def _etapa_modelo(nombre: str, pasos: list[Paso], evaluacion: Evaluacion, reglas: Reglas | None) -> Etapa:
+    """El modelo que decidió, cómo llegó a su resultado y qué dijeron los que no decidieron (ADR 0010)."""
+    horizontes = {}
+    if reglas is not None:
+        horizontes = {m.id: m.horizonte_meses for m in (*reglas.decisores, *reglas.sombra)}
+    calculo = [p for p in pasos if p.etapa == "scorecard"]
+    rating = next((p for p in pasos if p.etapa == "rating"), None)
+    no_decidieron = tuple(
+        Item(
+            p.regla,
+            _resultado_modelo(p.detalle.get("rating"), p.detalle.get("pd"), horizontes.get(p.regla))
+            if p.resultado == "ok"
+            else "",
+            p.resultado,
+            p,
+        )
+        for p in pasos
+        if p.etapa == "sombra"
+    )
+    externo = any("@" in p.regla for p in calculo)  # un modelo de ML da la PD y el rating juntos, sin puntos
+    problemas = [p for p in calculo if p.resultado != "ok"]
+    items = tuple(Item(p.regla, "", p.resultado, p) for p in (problemas if externo else calculo))
+    if rating is None:
+        resumen = f"sin resultado: {problemas[-1].regla} {problemas[-1].resultado}" if problemas else "sin resultado"
+        return Etapa("modelo", nombre, "corta", resumen, items, no_decidieron=no_decidieron)
+
+    modelo = rating.detalle.get("externo") or rating.detalle.get("modelo")
+    horizonte = rating.detalle.get("horizonte_meses")
+    resumen = _resultado_modelo(rating.resultado, rating.detalle.get("pd"), horizonte)
+    if modelo:
+        resumen += f" · {modelo}"
+    if split := rating.detalle.get("split"):
+        pesos_split = split["pesos"]
+        parte = pesos_split[split["asignado"]] / sum(pesos_split.values()) * 100
+        resumen += f" (le tocó por split, {numero(round(parte, 1))} %)"
+
+    if externo:
+        periodo = _periodo_del_modelo(evaluacion, modelo)
+        detalle = f"El modelo devuelve la PD y el rating juntos{f', con datos de {periodo}' if periodo else ''}."
+    else:
+        total = sum(float(p.detalle.get("puntos") or 0) for p in calculo)
+        detalle = f"{numero(total)} puntos" + (f" · {len(problemas)} sin dato" if problemas else "")
+
+    politica = {p.resultado for p in evaluacion.traza if p.etapa == "politica" and p.regla == "rating"}
+    if "rechaza" in politica:
+        estado = "corta"
+    else:
+        # A–C sin observaciones; D o peor, una derivación de la política o un dato que falta, en alerta
+        estado = "alerta" if problemas or "deriva" in politica or rating.resultado >= "D" else "ok"
+    return Etapa("modelo", nombre, estado, resumen, items, detalle, no_decidieron)
+
+
+def _resultado_modelo(rating: Any, pd: Any, horizonte: int | None) -> str:
+    """Rating y PD con su horizonte: la Central mide a 6 meses y los scorecards a 12, no se comparan directo."""
+    return f"{rating} · PD {porcentaje(pd)}" + (f" a {horizonte} meses" if horizonte else "")
+
+
+def _periodo_del_modelo(evaluacion: Evaluacion, modelo: Any) -> Any:
+    for snapshot in evaluacion.snapshots:
+        if snapshot.fuente == "modelo_ml" and isinstance(snapshot.resultado, Disponible):
+            return ((snapshot.resultado.variables.get("modelos") or {}).get(modelo) or {}).get("periodo_datos")
+    return None
+
+
 def _hay_etapa_despues(evaluacion: Evaluacion, etapa: str) -> bool:
-    orden = [clave for clave, _ in ETAPAS]
-    posteriores = set(orden[orden.index(etapa) + 1 : -1])
+    orden = [clave for clave, _, _ in ETAPAS]
+    posteriores = {e for _, _, de_la_traza in ETAPAS[orden.index(etapa) + 1 : -1] for e in de_la_traza}
     return any(p.etapa in posteriores for p in evaluacion.traza)
