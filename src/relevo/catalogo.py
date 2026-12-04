@@ -21,7 +21,7 @@ from relevo.fuentes.arca import Arca
 from relevo.fuentes.badlar import Badlar
 from relevo.fuentes.cendeu import Cendeu, Cheques
 from relevo.fuentes.documentos import VARIABLES_POR_SEGMENTO, Documentos
-from relevo.fuentes.identidad import IdentidadDeclarada
+from relevo.fuentes.identidad import IdentidadPorFecha
 from relevo.fuentes.igj import Igj
 from relevo.fuentes.juguete import Bureau, Propios
 from relevo.fuentes.modelo_ml import ModeloML
@@ -29,7 +29,7 @@ from relevo.fuentes.modelo_ml import ModeloML
 ARCHIVO_FLUJOS = Path(__file__).resolve().parents[2] / "config" / "flujos.yaml"
 
 _FUENTES = {
-    f.nombre: f for f in (Cendeu, Cheques, Badlar, Igj, Arca, Bureau, Propios, IdentidadDeclarada, Documentos, ModeloML)
+    f.nombre: f for f in (Cendeu, Cheques, Badlar, Igj, Arca, Bureau, Propios, IdentidadPorFecha, Documentos, ModeloML)
 }
 
 VARIABLES_SOLICITUD = {

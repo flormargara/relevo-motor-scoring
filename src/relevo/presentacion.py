@@ -140,7 +140,11 @@ def ficha_solicitante(
         origen = _variable(fuentes.get("identidad"), "origen")
         if origen and edad.valor != "—":
             validada = _variable(fuentes.get("identidad"), "validada")
-            edad = Dato(edad.etiqueta, edad.valor, f"identidad: {origen}" + ("" if validada else " (sin verificar)"))
+            nota = f"identidad: {'padrón de ARCA' if origen == 'padron' else origen}"
+            nota += "" if validada else " (sin verificar)"
+            if _variable(fuentes.get("identidad"), "coincide_declarada") is False:
+                nota += " · no coincide con la fecha declarada"
+            edad = Dato(edad.etiqueta, edad.valor, nota)
         datos.append(edad)
 
     # Datos de ARCA para ambos segmentos

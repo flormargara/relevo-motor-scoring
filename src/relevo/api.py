@@ -46,7 +46,7 @@ class SolicitudEntrada(BaseModel):
     monto: float = Field(gt=0, description="Monto pedido, en pesos")
     plazo_meses: int = Field(gt=0)
     consentimiento: bool = Field(False, description="Obligatorio para el CUIL de una persona humana (Ley 25.326)")
-    fecha_nacimiento: date | None = Field(None, description="Solo monotributistas: la usa la identidad declarada")
+    fecha_nacimiento: date | None = Field(None, description="Solo monotributistas: se usa si el padrón no la tiene")
     documentos: DocumentosDeclarados | None = None
 
 

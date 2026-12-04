@@ -349,7 +349,7 @@ def test_alta_rechaza_una_fecha_de_nacimiento_invalida(fecha):
 
 
 def test_la_identidad_real_sale_de_la_fecha_declarada_en_el_alta_manual():
-    from relevo.fuentes.identidad import IdentidadDeclarada
+    from relevo.fuentes.identidad import IdentidadPorFecha
 
     servicio, _ = armar(FabricaFalsa(BASE_MONOTRIBUTISTA))
     manual = servicio.alta(
@@ -362,5 +362,5 @@ def test_la_identidad_real_sale_de_la_fecha_declarada_en_el_alta_manual():
     declarada = servicio._adapters_reales(servicio.repositorio.solicitud(manual))["identidad"]
     simulada = servicio._adapters_reales(servicio.repositorio.solicitud(precargado))["identidad"]
 
-    assert isinstance(declarada, IdentidadDeclarada) and declarada.fecha_nacimiento.year == 1986
-    assert not isinstance(simulada, IdentidadDeclarada)
+    assert isinstance(declarada, IdentidadPorFecha) and declarada.declarada.year == 1986
+    assert not isinstance(simulada, IdentidadPorFecha)

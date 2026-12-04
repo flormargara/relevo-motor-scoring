@@ -93,7 +93,7 @@ scripts/datos_s3.sh bajar
 
 `bajar` trae lo que falta o cambió; con `--dryrun` muestra qué haría sin tocar nada. Quien actualiza un snapshot (ARCA cada tanto, IGJ cada semestre) lo regenera y corre `scripts/datos_s3.sh subir`, y avisa al equipo para que vuelvan a bajar.
 
-- `relevo.sqlite` no se sincroniza: es la base de trabajo de cada uno (solicitudes y evaluaciones). Tampoco la demo con datos reales (`demo.sqlite` y `demo/`).
+- `relevo.sqlite` no se sincroniza: es la base de trabajo de cada uno (solicitudes y evaluaciones). Tampoco la demo con datos reales (`demo.sqlite` y `demo/`) ni las fechas de nacimiento (`nacimientos.sqlite`).
 - El script nunca borra archivos, ni en el bucket ni en `data/`.
 - Las claves van solo en `~/.aws/credentials`: nunca en el repo ni en `.env`.
 - Variables opcionales: `RELEVO_S3_BUCKET`, `RELEVO_S3_PREFIJO` y `RELEVO_AWS_PERFIL`.
@@ -118,6 +118,16 @@ curl -L -o data/arca/padron.zip https://www.afip.gob.ar/genericos/cInscripcion/a
 ```
 
 ARCA actualiza el archivo periódicamente; la fecha del padrón queda en la variable `arca.fecha_padron`. Sin el snapshot, la fuente queda *no disponible*.
+
+## Snapshot de nacimientos
+
+La edad de los monotributistas sale del padrón de personas que el BCRA publica con la Central de Deudores (`AAAAMMDDPADRON.7Z`, unos 1,4 GB). Se arma después del snapshot de ARCA, porque guarda solo a las personas que figuran ahí, con CUIL y fecha de nacimiento; tarda menos de un minuto y ocupa unos 130 MB:
+
+```bash
+bsdtar -xOf 20261030PADRON.7Z Padron_ARCA.txt | .venv/bin/python -m relevo.fuentes.nacimientos 2026-10-30 data/arca.sqlite data/nacimientos.sqlite
+```
+
+Son datos personales: el archivo queda fuera de git y `datos_s3.sh` no lo sincroniza. Si falta, o si el padrón no tiene la fecha, se usa la que se cargue en el alta; sin ninguna de las dos, la solicitud se deriva.
 
 ## Scorecards
 

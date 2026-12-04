@@ -30,9 +30,9 @@ from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
 from relevo.consultor_real import ConfigFuente, ConsultorReal, adapters_por_defecto, cargar_config_fuentes
 from relevo.dominio import Solicitud
-from relevo.fuentes import AdapterFuente, modelo_ml
+from relevo.fuentes import AdapterFuente, modelo_ml, nacimientos
 from relevo.fuentes.documentos import variables_documentos
-from relevo.fuentes.identidad import IdentidadDeclarada
+from relevo.fuentes.identidad import IdentidadPorFecha
 from relevo.fuentes.modelo_ml import ConexionModelo, ModeloML
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_MODELOS, DIRECTORIO_REGLAS, Reglas, ReglasInvalidas
@@ -75,6 +75,7 @@ class Servicio:
         directorio_documentos: Path = DOCUMENTOS,
         cartera: FuenteDeCartera | None = None,
         conexion_modelo: ConexionModelo | None = None,
+        padron_nacimientos: Path = nacimientos.SNAPSHOT_POR_DEFECTO,
     ):
         self.repositorio = repositorio
         self.adapters = adapters or self._adapters_reales
@@ -89,6 +90,7 @@ class Servicio:
         self.directorio_documentos = directorio_documentos
         self.cartera = cartera
         self.conexion_modelo = conexion_modelo or ConexionModelo(None)
+        self.padron_nacimientos = padron_nacimientos
         self._cliente: httpx.Client | None = None
         self._lock = threading.Lock()
 
@@ -101,10 +103,12 @@ class Servicio:
     def _adapters_reales(self, guardada: SolicitudGuardada) -> Mapping[str, AdapterFuente]:
         self._http()
         # Los casos precargados usan la identidad simulada; el alta manual y la de la API usan la
-        # fecha declarada. En producción, RENAPER ocupa el lugar de IdentidadDeclarada con las mismas variables.
+        # fecha del padrón o la declarada. En producción, RENAPER ocupa ese lugar con las mismas variables.
         identidad = None
         if guardada.origen != "precargado":
-            identidad = IdentidadDeclarada(guardada.fecha_nacimiento, hoy=self.ahora_fecha)
+            identidad = IdentidadPorFecha(
+                guardada.fecha_nacimiento, hoy=self.ahora_fecha, padron=self.padron_nacimientos
+            )
         return adapters_por_defecto(self._cliente, documentos=guardada.documentos, identidad=identidad)
 
     def ahora_fecha(self) -> date:
