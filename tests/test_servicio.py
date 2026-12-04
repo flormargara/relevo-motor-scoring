@@ -147,7 +147,8 @@ def test_badlar_caida_usa_el_ultimo_valor_de_otra_evaluacion():
     ).evaluacion
 
     assert evaluacion.veredicto is Veredicto.APROBADO
-    assert evaluacion.oferta.tasa_nominal_anual == 30.0 + 5.9  # BADLAR guardada + spread C (config/politica_spreads.yaml)
+    # BADLAR guardada + spread C (config/politica_spreads.yaml)
+    assert evaluacion.oferta.tasa_nominal_anual == 30.0 + 5.9
     badlar = next(s for s in evaluacion.snapshots if s.fuente == "badlar")
     assert badlar.origen == "ultimo_guardado"
 

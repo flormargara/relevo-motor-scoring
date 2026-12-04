@@ -197,7 +197,9 @@ def test_el_repositorio_da_la_ultima_evaluacion_de_cada_solicitud(tmp_path, vers
 
 
 def test_una_fuente_que_pide_solo_la_sombra_no_deja_la_solicitud_afuera(versiones):
-    """En la v4 el bureau (pago) lo pide el scorecard del control (10 %) cuando le toca decidir: sin ese dato, no evaluable."""
+    """En la v4 el bureau (pago) lo pide el scorecard del control (10 %) cuando le toca decidir.
+
+    Sin ese dato, no evaluable."""
     caso = _caso(versiones, "a")
     snapshots = tuple(s for s in caso.evaluacion.snapshots if s.fuente != "bureau")
     caso = replace(caso, evaluacion=replace(caso.evaluacion, snapshots=snapshots))
