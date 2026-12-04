@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 import yaml
 
-from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador
+from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador, topes_monotributo
 from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
@@ -85,6 +85,7 @@ class Servicio:
         # Las reglas viven en la base; los YAML son la semilla y solo se traen las versiones nuevas (ADR 0007).
         self.versiones = VersionesReglas(repositorio)
         self.versiones.importar(directorio_reglas)
+        topes_monotributo.cargar()  # si la tabla está mal, que falle al arrancar y no en una evaluación
         self.cliente_claude = cliente_claude or SinAgente()
         self.directorio_documentos = directorio_documentos
         self.cartera = cartera
@@ -382,6 +383,12 @@ class Servicio:
                 }
             )
         return modelos
+
+    def aviso_topes(self, flujo: str) -> str | None:
+        """Si las reglas vigentes usan el tope de monotributo y la tabla de ARCA ya debería haber cambiado."""
+        if "arca.tope_facturacion" not in self.versiones.reglas(flujo).variables:
+            return None
+        return topes_monotributo.aviso(self.ahora_fecha())
 
     def avisos_modelo(self, flujo: str) -> list[str]:
         """Problemas de los modelos de ML externos que usan las reglas vigentes o el borrador: que el

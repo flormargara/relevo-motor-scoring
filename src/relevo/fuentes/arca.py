@@ -34,6 +34,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from relevo import topes_monotributo
 from relevo.consultor import Disponible, ResultadoFuente, SinAntecedentes
 from relevo.fuentes import FuenteCaida, Variable
 
@@ -81,6 +82,9 @@ class Arca:
         "iva": Variable("texto", "Condición en IVA"),
         "es_monotributista": Variable("booleano", "Adherido al monotributo"),
         "categoria_monotributo": Variable("texto", "Categoría de monotributo (A a K)"),
+        "tope_facturacion": Variable(
+            "pesos", "Tope de ingresos brutos anuales de su categoría, vigente a la fecha del padrón"
+        ),
         "tipo_monotributo": Variable("texto", "Tipo de monotributo (general, social...)"),
         "actividad_monotributo": Variable("texto", "Actividad del monotributo"),
         "empleador": Variable("booleano", "Es empleador"),
@@ -103,6 +107,7 @@ class Arca:
         return {
             "registro": {**dict(fila), "cuit": f"{fila['cuit']:011d}"} if fila else None,
             "fecha_padron": meta.get("fecha_padron"),
+            "tope_monotributo": _tope(fila["monotributo"], meta.get("fecha_padron")) if fila else None,
         }
 
     def traducir(self, crudo: dict[str, Any]) -> ResultadoFuente:
@@ -119,6 +124,8 @@ class Arca:
                 "iva": iva,
                 "es_monotributista": categoria is not None if registro["monotributo"] else None,
                 "categoria_monotributo": categoria,
+                # los crudos guardados antes de que existiera el tope no lo traen
+                "tope_facturacion": (crudo.get("tope_monotributo") or {}).get("tope"),
                 "tipo_monotributo": tipo,
                 "actividad_monotributo": ACTIVIDAD_MONOTRIBUTO.get(registro["actividad_monotributo"] or ""),
                 "empleador": _si_no(registro["empleador"]),
@@ -131,6 +138,18 @@ class Arca:
                 "fecha_padron": crudo["fecha_padron"],
             }
         )
+
+
+def _tope(codigo: str | None, fecha_padron: str | None) -> dict[str, Any] | None:
+    """El tope de la categoría y desde cuándo rige. Va en el crudo, para que la evaluación se pueda
+    reproducir aunque después se agregue otra tabla."""
+    categoria, _ = MONOTRIBUTO.get(codigo or "", (None, None))
+    if categoria is None or fecha_padron is None:
+        return None
+    tabla = topes_monotributo.vigentes(date.fromisoformat(fecha_padron))
+    if tabla is None:
+        return None
+    return {"categoria": categoria, "tope": tabla.por_categoria[categoria], "desde": tabla.desde.isoformat()}
 
 
 def _si_no(codigo: str | None) -> bool | None:

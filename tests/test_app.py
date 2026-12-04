@@ -184,7 +184,7 @@ def test_evaluar_pendientes(cliente):
 def test_pantalla_de_reglas(cliente, segmento):
     pagina = cliente()[0].get(f"/reglas?flujo={segmento}").text
 
-    assert f"{segmento}.v5" in pagina
+    assert {"pyme": "pyme.v5", "monotributista": "monotributista.v6"}[segmento] in pagina
     assert "situacion_bcra_3_o_peor" in pagina
     assert "AUC" in pagina
 

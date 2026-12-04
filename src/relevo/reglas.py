@@ -136,8 +136,8 @@ class Brazo:
 class CapacidadPago:
     tipo: str
     porcentaje_cuota: float
-    variable: Expresion  # ventas anuales (PyME) o categoría de monotributo
-    ingreso_anual_por_categoria: dict[str, float] | None = None
+    variable: Expresion  # ventas anuales (PyME), o ingreso anual o categoría (monotributo)
+    ingreso_anual_por_categoria: dict[str, float] | None = None  # solo hasta la v5 de monotributista
 
 
 @dataclass(frozen=True)
@@ -555,7 +555,11 @@ def _capacidad_pago(d: _Lector) -> CapacidadPago:
     tipo = d.texto("tipo")
     if tipo == "porcentaje_ventas":
         return CapacidadPago(tipo, d.numero("porcentaje_cuota"), d.expresion("ventas_anuales"))
-    if tipo == "cuota_ingreso":
+    if tipo == "cuota_ingreso" and "ingreso_anual" in d.datos:
+        if "categoria" in d.datos or "ingreso_anual_por_categoria" in d.datos:
+            raise ReglasInvalidas("politica.capacidad_pago: va ingreso_anual o la tabla por categoría, no los dos")
+        return CapacidadPago(tipo, d.numero("relacion_cuota_ingreso"), d.expresion("ingreso_anual"))
+    if tipo == "cuota_ingreso":  # hasta la v5, la tabla de topes estaba en las reglas
         tabla = d.dict("ingreso_anual_por_categoria")
         return CapacidadPago(
             tipo,

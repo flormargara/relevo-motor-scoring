@@ -310,6 +310,7 @@ def crear_paginas(servicio: Servicio) -> APIRouter:
             borrador=borrador,
             datos=datos,
             avisos_modelo=servicio.avisos_modelo(flujo),
+            aviso_topes=servicio.aviso_topes(flujo),
         )
 
     @router.get("/reglas/{flujo}/historial", response_class=HTMLResponse)

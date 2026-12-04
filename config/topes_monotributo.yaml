@@ -1,0 +1,23 @@
+# Tope de ingresos brutos anuales de cada categoría de monotributo, por período de vigencia (ARCA).
+#
+# La fuente `arca` informa el tope que regía a la fecha del padrón como `arca.tope_facturacion`, y queda
+# guardado con cada evaluación. Para actualizar: agregar una entrada, sin borrar las anteriores ni tocar
+# las reglas. ARCA los cambia cada seis meses (febrero y agosto); Backoffice avisa si falta la última.
+#
+# Es lo máximo que puede facturar alguien de esa categoría, no su ingreso: cuánto se usa es de la política.
+
+- desde: 2026-08-01
+  fuente: https://www.afip.gob.ar/monotributo/categorias.asp
+  consultado: 2026-12-04
+  topes:
+    A: 12009410.45
+    B: 17595182.74
+    C: 24670494.31
+    D: 30628651.43
+    E: 36028231.33
+    F: 45151659.41
+    G: 53995798.87
+    H: 81924660.37
+    I: 91699761.90
+    J: 105012519.20
+    K: 126610838.75
