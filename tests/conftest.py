@@ -62,7 +62,7 @@ BASE_MONOTRIBUTISTA: dict[str, dict[str, Any]] = {
         "confianza_minima": 0.9,
     },
     "badlar": {"tasa": 30.0},
-    "arca": {"inscripcion_vigente": True, "categoria_monotributo": "D"},
+    "arca": {"inscripcion_vigente": True, "categoria_monotributo": "D", "tope_facturacion": 30_628_651.43},
     # el modelo de ML que decide desde la v4 (ADR 0010); en sombra o sin uso en las versiones anteriores
     "modelo_ml": {
         "modelos": {

@@ -13,6 +13,7 @@ El alcance acordado está en [docs/acuerdos-demo-v1.md](docs/acuerdos-demo-v1.md
 - `src/relevo/`: el código. `motor.evaluar` es la entrada del motor (ver [docs/diseno-modulos.md](docs/diseno-modulos.md)). El flujo del motor y sus inputs están en [docs/motor-flujo.md](docs/motor-flujo.md) y el esquema de la base en [docs/der.md](docs/der.md).
 - `rules/`: semilla de las reglas de cada flujo (`pyme.v3.yaml`, `monotributista.v3.yaml`). Las reglas viven en la base y se editan desde la pestaña **Backoffice**: al arrancar se importan las versiones de `rules/` que falten, sin pisar ninguna (ADR 0007).
 - `config/flujos.yaml`: los flujos del motor y las fuentes que consulta cada uno (de ahí sale el catálogo de variables que pueden usar sus reglas).
+- `config/topes_monotributo.yaml`: tope de facturación de cada categoría de monotributo, por período de vigencia. Cuando ARCA los actualiza (febrero y agosto) se agrega una entrada; las reglas no se tocan. Backoffice avisa si falta.
 - `config/`: configuración técnica de las fuentes (`fuentes.yaml`) y datos de las fuentes de juguete (`juguete.yaml`).
 - `modelos/`: el scorecard de cada segmento, con sus ratings y topes de PD (los ratings son del modelo, no se editan desde la app).
 - `tests/`: pytest.

@@ -337,9 +337,9 @@ class _Evaluacion:
     def _cuota_maxima(self, politica: Politica, valores: dict[str, Any]) -> float:
         capacidad = politica.capacidad_pago
         valor = self._evaluar(capacidad.variable, valores)
-        if capacidad.tipo == "porcentaje_ventas":
+        if capacidad.ingreso_anual_por_categoria is None:  # el valor ya es un monto anual
             return float(valor) / 12 * capacidad.porcentaje_cuota
-        tabla = capacidad.ingreso_anual_por_categoria or {}
+        tabla = capacidad.ingreso_anual_por_categoria
         if str(valor) not in tabla:
             raise _NoEvaluable(f"categoría de monotributo desconocida: {valor!r}")
         return tabla[str(valor)] / 12 * capacidad.porcentaje_cuota

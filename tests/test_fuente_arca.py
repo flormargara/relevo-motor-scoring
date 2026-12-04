@@ -54,6 +54,7 @@ def test_arca_empresa_inscripta(snapshot_arca):
         "iva": "activo",
         "es_monotributista": False,
         "categoria_monotributo": None,
+        "tope_facturacion": None,
         "tipo_monotributo": None,
         "actividad_monotributo": None,
         "empleador": True,
@@ -78,6 +79,7 @@ def test_arca_monotributista_general_lee_latin1(snapshot_arca):
     assert variables["denominacion"] == "PEÑA PERSONA SINTETICA"
     assert variables["es_monotributista"] is True
     assert variables["categoria_monotributo"] == "C"
+    assert variables["tope_facturacion"] == 24_670_494.31  # vigente a la fecha del padrón (2026-11-07)
     assert variables["tipo_monotributo"] == "general"
     assert variables["actividad_monotributo"] == "servicios_locacion"
     assert variables["empleador"] is False

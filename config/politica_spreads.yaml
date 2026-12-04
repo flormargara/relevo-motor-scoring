@@ -32,7 +32,7 @@ segmentos:
       D: 0.03201
       E: 0.06312
   monotributista:
-    regla: rules/monotributista.v5.yaml
+    regla: rules/monotributista.v6.yaml
     aprobados: [A, B, C, D, E]
     derivados: {X: E}
     malos_6m:

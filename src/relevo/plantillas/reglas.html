@@ -21,6 +21,9 @@
 {% elif borrador %}
 <div class="aviso">Hay un borrador en curso, guardado el {{ borrador.actualizado_en | fecha }}.</div>
 {% endif %}
+{% if aviso_topes %}
+<div class="error">Topes de monotributo: {{ aviso_topes }}.</div>
+{% endif %}
 {% for aviso in avisos_modelo %}
 <div class="error">Modelo de ML: {{ aviso }}.</div>
 {% endfor %}
@@ -106,6 +109,8 @@ const SI_NO_DISP = [["continuar", "continuar"], ["derivar", "derivar"], ["rechaz
 function CAP() {
   return estado.politica.capacidad_pago.tipo === "porcentaje_ventas"
     ? { tipo: "porcentaje_ventas", rutaParam: "politica.capacidad_pago.porcentaje_cuota", rutaVar: "politica.capacidad_pago.ventas_anuales", etqVar: "Ventas anuales" }
+    : "ingreso_anual" in estado.politica.capacidad_pago
+    ? { tipo: "cuota_ingreso", rutaParam: "politica.capacidad_pago.relacion_cuota_ingreso", rutaVar: "politica.capacidad_pago.ingreso_anual", etqVar: "Ingreso anual de referencia", frase: " % del ingreso mensual estimado, que sale de " }
     : { tipo: "cuota_ingreso", rutaParam: "politica.capacidad_pago.relacion_cuota_ingreso", rutaVar: "politica.capacidad_pago.categoria", etqVar: "Categoría de monotributo" };
 }
 async function pedir(metodo, url, cuerpo) {
@@ -428,7 +433,7 @@ function renderEditor() {
   const frase = el("div", { class: "frase" },
     "La tasa es ", cond("politica.tasa_base"), " más el spread del rating: ", spreads, ".", el("br"),
     "La cuota no supera el ", n(() => leer(estado, cap.rutaParam), (v) => escribir(estado, cap.rutaParam, v), { pct: true, ancho: "80px" }),
-    cap.tipo === "porcentaje_ventas" ? " % de las ventas mensuales, que salen de " : " % del ingreso mensual estimado según la categoría ", cond(cap.rutaVar), ".", el("br"),
+    cap.tipo === "porcentaje_ventas" ? " % de las ventas mensuales, que salen de " : cap.frase || " % del ingreso mensual estimado según la categoría ", cond(cap.rutaVar), ".", el("br"),
     "El monto mínimo es $ ", n(() => p.monto_minimo, (v) => (p.monto_minimo = v), { ancho: "130px" }), ", redondeado a $ ", n(() => p.redondeo_monto, (v) => (p.redondeo_monto = v), { ancho: "90px" }), ".", el("br"),
     "El plazo va de ", n(() => p.plazo_meses.minimo, (v) => (p.plazo_meses.minimo = v), { ancho: "70px" }), " a ", n(() => p.plazo_meses.maximo, (v) => (p.plazo_meses.maximo = v), { ancho: "70px" }), " meses.", el("br"),
     "Si falta un dato para armar la oferta, ", selector(SI_NO_DISP, () => p.si_no_disponible, (v) => (p.si_no_disponible = v)), ".");
