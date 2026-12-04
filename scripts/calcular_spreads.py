@@ -5,7 +5,8 @@ Uso:
     python scripts/calcular_spreads.py --escribir   # reescribe spread_por_rating en las reglas
 
 Fórmula: spread = pérdida esperada a 12 meses + costo operativo + costo de capital + margen,
-con pérdida esperada = PD a 12 meses × LGD. La PD a 12 meses sale de la PD a 6 meses con hazard constante.
+con pérdida esperada = tasa de malos a 12 meses × LGD. La tasa a 12 meses sale de la observada a 6 meses
+por rating (`malos_6m`), con hazard constante.
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ CONFIG = RAIZ / "config" / "politica_spreads.yaml"
 DECIMALES = 1
 
 
-def pd_a_12_meses(pd_6m: float) -> float:
-    return 1 - (1 - pd_6m) ** 2
+def a_12_meses(malos_6m: float) -> float:
+    return 1 - (1 - malos_6m) ** 2
 
 
 def spreads(config: dict) -> dict[str, dict[str, float]]:
@@ -32,8 +33,8 @@ def spreads(config: dict) -> dict[str, dict[str, float]]:
     for segmento, datos in config["segmentos"].items():
         tabla = {}
         for rating in datos["aprobados"]:
-            pd_12 = pd_a_12_meses(datos["pd_6m"][rating])
-            perdida = pd_12 * p["lgd"] * 100
+            malos_12 = a_12_meses(datos["malos_6m"][rating])
+            perdida = malos_12 * p["lgd"] * 100
             total = perdida + p["costo_operativo_pp"] + p["costo_capital_pp"] + p["margen_pp"]
             tabla[rating] = round(total, DECIMALES)
         resultado[segmento] = tabla
