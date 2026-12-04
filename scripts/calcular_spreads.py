@@ -37,6 +37,8 @@ def spreads(config: dict) -> dict[str, dict[str, float]]:
             perdida = malos_12 * p["lgd"] * 100
             total = perdida + p["costo_operativo_pp"] + p["costo_capital_pp"] + p["margen_pp"]
             tabla[rating] = round(total, DECIMALES)
+        for rating, referencia in datos.get("derivados", {}).items():
+            tabla[rating] = tabla[referencia]
         resultado[segmento] = tabla
     return resultado
 

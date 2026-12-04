@@ -44,7 +44,7 @@ def test_evalua_una_solicitud_y_devuelve_el_contrato_completo(api):
     assert respuesta.status_code == 201
     cuerpo = respuesta.json()
     assert cuerpo["veredicto"] == "APROBADO"
-    assert cuerpo["version_reglas"] == "pyme.v4"
+    assert cuerpo["version_reglas"] == "pyme.v5"
     assert cuerpo["solicitud"] == {"cuit": CUIT_PYME, "segmento": "pyme", "monto": 10_000_000, "plazo_meses": 12}
     assert cuerpo["rating"] and 0 < cuerpo["pd"] < 1
     assert cuerpo["oferta"]["monto"] == 10_000_000

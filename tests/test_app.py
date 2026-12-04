@@ -94,7 +94,7 @@ def test_alta_evalua_y_muestra_el_caso(cliente):
     assert "APROBADO" in caso.text
     assert "identificacion_invalida" in caso.text  # la traza
     assert "$ 10.000.000" in caso.text  # la oferta
-    assert "pyme.v4" in caso.text
+    assert "pyme.v5" in caso.text
     assert "respuesta cruda" in caso.text
 
     bandeja = http.get("/")
@@ -184,7 +184,7 @@ def test_evaluar_pendientes(cliente):
 def test_pantalla_de_reglas(cliente, segmento):
     pagina = cliente()[0].get(f"/reglas?flujo={segmento}").text
 
-    assert f"{segmento}.v4" in pagina
+    assert f"{segmento}.v5" in pagina
     assert "situacion_bcra_3_o_peor" in pagina
     assert "AUC" in pagina
 
@@ -199,13 +199,13 @@ def test_publicar_desde_la_app_crea_la_version_siguiente_y_queda_en_el_historial
     contenido["politica"]["derivar_ratings"] = ["D", "X"]
 
     respuesta = app.post(
-        "/reglas/pyme/publicar", json={"contenido": contenido, "base": 4, "autor": "Ana", "motivo": "D va a analista"}
+        "/reglas/pyme/publicar", json={"contenido": contenido, "base": 5, "autor": "Ana", "motivo": "D va a analista"}
     )
 
     assert respuesta.status_code == 200
-    assert respuesta.json()["version"] == "pyme.v5"
+    assert respuesta.json()["version"] == "pyme.v6"
     historial = app.get("/reglas/pyme/historial").text
-    assert "v5" in historial and "Ana" in historial and "D va a analista" in historial
+    assert "v6" in historial and "Ana" in historial and "D va a analista" in historial
     assert "Rating D · decisión" in historial
 
 
@@ -217,7 +217,7 @@ def test_publicar_sobre_una_version_vieja_es_un_conflicto(cliente):
     )
 
     assert respuesta.status_code == 409
-    assert "v4" in respuesta.json()["error"]
+    assert "v5" in respuesta.json()["error"]
 
 
 def test_publicar_algo_invalido_explica_por_que(cliente):
@@ -225,7 +225,7 @@ def test_publicar_algo_invalido_explica_por_que(cliente):
     contenido = vigente(servicio)
     contenido["killers"][0]["condicion"] = "identidad.edad < 18"
 
-    cuerpo = {"contenido": contenido, "base": 4, "autor": "Ana", "motivo": "x"}
+    cuerpo = {"contenido": contenido, "base": 5, "autor": "Ana", "motivo": "x"}
     respuesta = app.post("/reglas/pyme/publicar", json=cuerpo)
 
     assert respuesta.status_code == 422
@@ -414,11 +414,11 @@ def test_desde_la_app_se_actualiza_la_base_del_borrador_y_se_vuelve_a_una_versio
 
     respuesta = app.post("/reglas/pyme/borrador/actualizar-base", follow_redirects=False)
     assert respuesta.status_code == 303
-    assert servicio.versiones.borrador("pyme").base == 4
+    assert servicio.versiones.borrador("pyme").base == 5
 
     respuesta = app.post("/reglas/pyme/borrador/desde/1", follow_redirects=False)
     assert respuesta.status_code == 303
-    assert servicio.versiones.borrador("pyme").base == 4
+    assert servicio.versiones.borrador("pyme").base == 5
     assert "Cargar esta versión en el borrador" in app.get("/reglas/pyme/historial").text
 
 
@@ -504,14 +504,14 @@ def test_el_chat_simula_y_guarda_el_borrador(cliente):
 
     respuesta = http.post("/chat/preguntar", json={"pregunta": "¿Y si rechazo todo?"}).json()
 
-    assert "Simulación · PyME · Originación · pyme.v4 contra la candidata" in respuesta["tabla"]
+    assert "Simulación · PyME · Originación · pyme.v5 contra la candidata" in respuesta["tabla"]
     assert respuesta["borrador"] == {"flujo": "pyme", "cambios": cambios}
     assert servicio.versiones.borrador("pyme") is None  # simular no guarda nada
 
     guardado = http.post("/chat/borrador", json=respuesta["borrador"])
     assert guardado.json() == {"url": "/reglas?flujo=pyme"}
     assert servicio.versiones.borrador("pyme").contenido["politica"]["rechazar_ratings"] == todos
-    assert servicio.versiones.reglas("pyme").version == 4  # no se publicó
+    assert servicio.versiones.reglas("pyme").version == 5  # no se publicó
 
     otra_vez = http.post("/chat/borrador", json=respuesta["borrador"])
     assert otra_vez.status_code == 409 and otra_vez.json()["existe"]
