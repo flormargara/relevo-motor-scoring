@@ -98,12 +98,14 @@ def test_flujo_aprobado(reglas_pyme):
         "fuente",
         "killer",
         "derivacion",
-        "scorecard",
-        "rating",
+        "modelo",
         "politica",
         "veredicto",
     ]
     assert e["killer"][0] == "ok" and "ninguno salta" in e["killer"][1]
+    assert e["modelo"] == ("ok", "A · PD 1,23 % a 12 meses · pyme.v1.json")
+    modelo = next(x for x in etapas if x.clave == "modelo")
+    assert modelo.detalle == "210 puntos" and len(modelo.items) == 5 and modelo.no_decidieron == ()
     assert e["politica"] == ("ok", "ofrece $ 10.000.000")
     assert e["veredicto"] == ("ok", "APROBADO")
     killers = next(x for x in etapas if x.clave == "killer")
@@ -116,15 +118,17 @@ def test_flujo_cortado_por_un_killer(reglas_pyme):
     e = estados(flujo(evaluar(solicitud_pyme(), reglas_pyme, consultor), reglas_pyme))
 
     assert e["killer"] == ("corta", "rechaza: lista_negra")
-    assert e["scorecard"][0] == "no-alcanzada"
+    assert e["modelo"][0] == "no-alcanzada"
     assert e["veredicto"] == ("corta", "RECHAZADO")
 
 
 def test_flujo_con_fuente_caida(reglas_pyme):
     consultor = armar_consultor(BASE_PYME, cendeu=NoDisponible("HTTP 503"))
 
-    e = estados(flujo(evaluar(solicitud_pyme(), reglas_pyme, consultor), reglas_pyme))
+    etapas = flujo(evaluar(solicitud_pyme(), reglas_pyme, consultor), reglas_pyme)
+    e = estados(etapas)
 
     assert e["fuente"][0] == "alerta" and "con problemas" in e["fuente"][1]
     assert e["killer"][0] == "alerta" and "no evaluables" in e["killer"][1]
-    assert e["scorecard"][0] == "alerta" and "sin dato" in e["scorecard"][1]
+    assert e["modelo"][0] == "alerta"
+    assert "sin dato" in next(x for x in etapas if x.clave == "modelo").detalle

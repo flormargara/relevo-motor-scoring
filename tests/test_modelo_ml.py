@@ -388,6 +388,9 @@ def test_la_traza_muestra_la_pd_del_modelo(versiones):
     )
     sin_pd = evaluar(solicitud_pyme(), reglas, armar_consultor(BASE_PYME, modelo_ml=NoDisponible("caído")))
 
-    scorecard = {e.clave: (e.estado, e.resumen) for e in flujo(con_pd, reglas)}["scorecard"]
-    assert scorecard == ("ok", "modelo de ML pyme-prueba@1 · PD 7,00 %")
-    assert {e.clave: e.estado for e in flujo(sin_pd, reglas)}["scorecard"] == "corta"
+    modelo = {e.clave: e for e in flujo(con_pd, reglas)}["modelo"]
+    assert "PD 7,00 %" in modelo.resumen and "pyme-prueba@1" in modelo.resumen
+    assert modelo.items == ()  # la PD y el rating ya están en el resumen: no hay puntos que explicar
+    caido = {e.clave: e for e in flujo(sin_pd, reglas)}["modelo"]
+    assert caido.estado == "corta" and caido.resumen == "sin resultado: pyme-prueba@1 no evaluable"
+    assert "caído" in caido.items[0].paso.detalle["motivo"]
