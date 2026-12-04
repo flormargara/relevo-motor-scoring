@@ -1,9 +1,19 @@
 """Presentación del caso: ficha del solicitante, informe por secciones y traza como flujo."""
 
-from conftest import BASE_PYME, CUIT_PYME, armar_consultor, solicitud_pyme
+import pytest
+
+from conftest import (
+    BASE_MONOTRIBUTISTA,
+    BASE_PYME,
+    CUIT_PYME,
+    armar_consultor,
+    solicitud_monotributista,
+    solicitud_pyme,
+)
 from relevo.consultor import NoDisponible, SinAntecedentes
 from relevo.motor import evaluar
 from relevo.presentacion import ficha_solicitante, flujo, secciones_informe
+from relevo.reglas import cargar_reglas
 
 # --- ficha -------------------------------------------------------------------
 
@@ -132,3 +142,23 @@ def test_flujo_con_fuente_caida(reglas_pyme):
     assert e["killer"][0] == "alerta" and "no evaluables" in e["killer"][1]
     assert e["modelo"][0] == "alerta"
     assert "sin dato" in next(x for x in etapas if x.clave == "modelo").detalle
+
+
+@pytest.mark.parametrize(("rating", "estado"), [("D", "ok"), ("E", "ok"), ("X", "alerta"), ("F", "corta")])
+def test_el_color_del_modelo_sigue_a_la_politica_y_no_a_la_letra(rating, estado):
+    reglas = cargar_reglas("monotributista", version=5)  # aprueba hasta E, deriva X y rechaza F a I
+    modelos = {
+        "modelos": {
+            "cendeu-monotributista@1.0.0": {
+                "estado": "disponible",
+                "pd": 0.04,
+                "rating": rating,
+                "version": "cendeu-monotributista@1.0.0",
+                "periodo_datos": 202610,
+            }
+        }
+    }
+    evaluacion = evaluar(solicitud_monotributista(), reglas, armar_consultor(BASE_MONOTRIBUTISTA, modelo_ml=modelos))
+
+    assert evaluacion.rating == rating  # decide la Central, no el control
+    assert estados(flujo(evaluacion, reglas))["modelo"][0] == estado

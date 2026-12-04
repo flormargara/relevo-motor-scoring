@@ -364,8 +364,8 @@ def _etapa_modelo(nombre: str, pasos: list[Paso], evaluacion: Evaluacion, reglas
     if "rechaza" in politica:
         estado = "corta"
     else:
-        # A–C sin observaciones; D o peor, una derivación de la política o un dato que falta, en alerta
-        estado = "alerta" if problemas or "deriva" in politica or rating.resultado >= "D" else "ok"
+        # el color sigue a la política, no a la letra: cada modelo tiene su escala y su corte
+        estado = "alerta" if problemas or "deriva" in politica else "ok"
     return Etapa("modelo", nombre, estado, resumen, items, detalle, no_decidieron)
 
 
