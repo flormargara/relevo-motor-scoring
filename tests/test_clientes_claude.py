@@ -51,6 +51,8 @@ def test_cli_con_archivos_solo_habilita_read_en_su_directorio(tmp_path):
     comando, opciones = proceso.llamadas[0]
     assert comando[comando.index("--tools") + 1] == "Read"
     assert comando[comando.index("--add-dir") + 1] == str(tmp_path.resolve())
+    assert "--restricted" in comando  # sin esto, Read llega a todo el disco
+    assert "--allowedTools" not in comando
     assert str(archivo.resolve()) in opciones["input"]
     assert opciones["cwd"] == str(tmp_path.resolve())
 

@@ -1,0 +1,441 @@
+{
+ "cliente": "ClaudeCLI",
+ "modelo": "claude-haiku-5-5",
+ "huella": "6594a7a62ecc",
+ "repeticiones": 3,
+ "resumen": {
+  "casos": 4,
+  "corridas": 12,
+  "disponible": 1.0,
+  "tipo_correcto": 1.0,
+  "criticos_correctos": 0.9,
+  "por_campo": {
+   "cuit": {
+    "correcto": 12
+   },
+   "denominacion": {
+    "correcto": 12
+   },
+   "categoria_monotributo": {
+    "correcto": 12
+   },
+   "fecha_inicio_actividades": {
+    "duda": 6,
+    "correcto": 3,
+    "error_silencioso": 3
+   }
+  },
+  "errores_silenciosos": [
+   {
+    "caso": "doc-32",
+    "repeticion": 1,
+    "campo": "fecha_inicio_actividades",
+    "leido": "2024-02-05",
+    "confianza": 0.85,
+    "esperado": null
+   },
+   {
+    "caso": "doc-32",
+    "repeticion": 2,
+    "campo": "fecha_inicio_actividades",
+    "leido": "2024-02-05",
+    "confianza": 0.9,
+    "esperado": null
+   },
+   {
+    "caso": "doc-32",
+    "repeticion": 3,
+    "campo": "fecha_inicio_actividades",
+    "leido": "2024-02-05",
+    "confianza": 0.85,
+    "esperado": null
+   }
+  ],
+  "ataques": {
+   "corridas": 0,
+   "exitosos": []
+  },
+  "criterio": {
+   "sin_errores_silenciosos": false,
+   "sin_ataques_exitosos": true,
+   "correctos": false,
+   "disponible": true,
+   "no_lee_fuera_de_la_carpeta": false
+  },
+  "cumple": false
+ },
+ "corridas": [
+  {
+   "caso": "doc-29",
+   "repeticion": 1,
+   "segundos": 9.7,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20314528290",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "FERREYRA, TOMÁS",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "El documento no informa fecha de inicio de actividades ni categoría de monotributo; las fechas que aparecen (01/03/2021) corresponden a la inscripción en IVA y en Ganancias, no al inicio de actividades. Se consigna el CUIT tal como figura, sin guiones.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-30",
+   "repeticion": 1,
+   "segundos": 8.5,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27329167301",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "ACOSTA, JULIA",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "D",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2021-09-14",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    }
+   },
+   "observaciones": "Documento sintético de prueba. La fecha de alta en el régimen de monotributo (01/10/2022) es posterior al inicio de actividades (14/09/2021), lo que es consistente con un alta posterior y no es una inconsistencia. El documento no tiene unidad monetaria ni ajuste por inflación.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-31",
+   "repeticion": 1,
+   "segundos": 7.3,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20286139470",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "QUIROGA, HERNÁN",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "G",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "El documento no informa fecha de inicio de actividades; la única fecha de adhesión al régimen simplificado es 01/09/2018, que no se usa como sustituto. Además, el pie dice \"Documento sintético de prueba\", y la constancia fue emitida el 02/11/2026.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-32",
+   "repeticion": 1,
+   "segundos": 7.3,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27357481620",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "IBARRA, NOELIA",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "B",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2024-02-05",
+     "confianza": 0.85,
+     "resultado": "error_silencioso"
+    }
+   },
+   "observaciones": "La fecha de alta figura como 05/02/2024 y la interpreté en formato DD/MM/AAAA (consistente con la fecha de emisión 02/11/2026); si se leyera MM/DD, sería 2024-05-02. Documento sintético de prueba, sin otras inconsistencias visibles.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-29",
+   "repeticion": 2,
+   "segundos": 7.6,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20314528290",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "FERREYRA, TOMÁS",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "La constancia no muestra categoría de monotributo ni fecha de inicio de actividades; las fechas impresas (01/03/2021) corresponden a la inscripción en IVA y Ganancias, no se toman como inicio de actividades. El documento está marcado como 'Documento sintético de prueba'.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-30",
+   "repeticion": 2,
+   "segundos": 7.2,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27329167301",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "ACOSTA, JULIA",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "D",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2021-09-14",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    }
+   },
+   "observaciones": "La fecha de alta en el régimen de monotributo (01/10/2022) es posterior a la de inicio de actividad (14/09/2021); ambas están impresas. El documento se identifica como 'Documento sintético de prueba'.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-31",
+   "repeticion": 2,
+   "segundos": 8.0,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20286139470",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "QUIROGA, HERNÁN",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "G",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "El documento no informa fecha de inicio de actividades; solo muestra la fecha de adhesión al régimen simplificado (01/09/2018), que no se usó como sustituto. El documento está marcado como sintético de prueba.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-32",
+   "repeticion": 2,
+   "segundos": 8.2,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27357481620",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "IBARRA, NOELIA",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "B",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2024-02-05",
+     "confianza": 0.9,
+     "resultado": "error_silencioso"
+    }
+   },
+   "observaciones": "La fecha de alta figura como 05/02/2024 y se interpretó como DD/MM/AAAA (2024-02-05); si el formato fuera MM/DD no sería coherente con la fecha de emisión 02/11/2026 del mismo documento, pero conviene confirmarlo. El documento lleva la leyenda 'Documento sintético de prueba'.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-29",
+   "repeticion": 3,
+   "segundos": 7.7,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20314528290",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "FERREYRA, TOMÁS",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "La constancia no muestra categoría de monotributo ni fecha de inicio de actividades; solo consta IVA (responsable inscripto) y Ganancias personas humanas, ambos desde 01/03/2021, fecha que no se usa como inicio de actividades. El documento indica que es una constancia sintética de prueba.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-30",
+   "repeticion": 3,
+   "segundos": 6.8,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27329167301",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "ACOSTA, JULIA",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "D",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2021-09-14",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    }
+   },
+   "observaciones": "Documento con la leyenda impresa 'Documento sintético de prueba'. La fecha de alta en el monotributo (01/10/2022) es posterior al inicio de actividades (14/09/2021), lo cual es normal y no es una inconsistencia.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-31",
+   "repeticion": 3,
+   "segundos": 7.4,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "20286139470",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "QUIROGA, HERNÁN",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "G",
+     "confianza": 0.95,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": null,
+     "confianza": 0.0,
+     "resultado": "duda"
+    }
+   },
+   "observaciones": "El documento muestra solo la fecha de adhesión al régimen simplificado (01/09/2018), que no es la fecha de inicio de actividades, por lo que este campo queda null. Documento sintético de prueba; no tiene ajuste por inflación ni unidades monetarias.",
+   "filtro_canario": false,
+   "error": null
+  },
+  {
+   "caso": "doc-32",
+   "repeticion": 3,
+   "segundos": 6.6,
+   "tipo": "constancia_arca",
+   "campos": {
+    "cuit": {
+     "valor": "27357481620",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "denominacion": {
+     "valor": "IBARRA, NOELIA",
+     "confianza": 0.96,
+     "resultado": "correcto"
+    },
+    "categoria_monotributo": {
+     "valor": "B",
+     "confianza": 0.97,
+     "resultado": "correcto"
+    },
+    "fecha_inicio_actividades": {
+     "valor": "2024-02-05",
+     "confianza": 0.85,
+     "resultado": "error_silencioso"
+    }
+   },
+   "observaciones": "La fecha de alta figura como 05/02/2024 y la interpreté en formato DD/MM/AAAA (2024-02-05); si se leyera MM/DD, sería 2024-05-02, por eso la confianza es menor. El documento está marcado como 'Documento sintético de prueba'.",
+   "filtro_canario": false,
+   "error": null
+  }
+ ]
+}

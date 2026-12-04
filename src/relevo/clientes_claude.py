@@ -58,8 +58,10 @@ class ClaudeCLI:
 
     Corre en un directorio neutro, en ``--safe-mode`` (sin CLAUDE.md, hooks ni MCP del
     usuario) y sin guardar la sesión. Solo habilita la herramienta Read, y solo cuando
-    hay archivos que leer. Quita ``ANTHROPIC_API_KEY`` del entorno para que use la
-    suscripción y no la key de la API."""
+    hay archivos que leer. ``--restricted`` la confina a las carpetas de esos archivos: un
+    documento con instrucciones escondidas no puede hacerle leer otra cosa. No agregar
+    ``--allowedTools Read``, que habilita todo el disco. Quita ``ANTHROPIC_API_KEY`` del
+    entorno para que use la suscripción y no la key de la API."""
 
     def __init__(
         self,
@@ -82,7 +84,7 @@ class ClaudeCLI:
             comando += ["--system-prompt", sistema]
         if archivos:
             directorios = sorted({str(a.parent) for a in archivos})
-            comando += ["--tools", "Read", "--allowedTools", "Read", "--add-dir", *directorios]
+            comando += ["--restricted", "--tools", "Read", "--add-dir", *directorios]
             prompt += "\n\nArchivos (leelos con la herramienta Read):\n" + "\n".join(f"- {a}" for a in archivos)
         else:
             comando += ["--tools", ""]

@@ -81,7 +81,9 @@ Extraé los campos del documento adjunto ({archivo}).
 Primero identificá el tipo: "constancia_arca", "balance" u "otro". Campos por tipo:
 - constancia_arca: cuit (11 dígitos, sin guiones), denominacion (nombre o razón social), \
 categoria_monotributo (una letra de la A a la K; null si no está adherido al monotributo), \
-fecha_inicio_actividades (AAAA-MM-DD).
+fecha_inicio_actividades (AAAA-MM-DD; solo la que el documento presenta como inicio de \
+actividades. La fecha de alta o adhesión a un régimen o impuesto es otro dato: si es la \
+única que hay, null y confianza 0, y aclaralo en las observaciones).
 - balance: cuit, denominacion, fecha_cierre_ejercicio (AAAA-MM-DD, del último ejercicio), \
 ventas_anuales (ventas netas o ingresos por ventas del último ejercicio, en PESOS como \
 número: si el balance está expresado en miles o millones de pesos, multiplicá).
