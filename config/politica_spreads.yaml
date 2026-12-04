@@ -2,13 +2,16 @@
 #
 # spread (puntos de TNA sobre la tasa base) = pérdida esperada a 12 meses
 #                                            + costo operativo + costo de capital + margen
-# pérdida esperada a 12 meses = pd_a_horizonte(pd_6m, 6, 12) × lgd
+# pérdida esperada a 12 meses = pd_a_horizonte(malos_6m, 6, 12) × lgd
 #
 # Valores de `parametros`: propuestos por Claude y confirmados por Florencia Margara (dueño de la política), 2026-12-02.
 # Cambiarlos y correr `python scripts/calcular_spreads.py --escribir` para actualizar las reglas.
 #
-# `pd_6m` son agregados de la cohorte 202603 del modelo de la Central (cendeu-score,
-# reportes/politica_por_rating.csv): sin CUIT. `aprobados` es el corte fijado: hasta E.
+# `malos_6m` es la tasa observada de malos a 6 meses por rating, en la cohorte 202603 de la Central
+# (cendeu-score, reportes/politica_por_rating.csv, columna `tasa`): agregados, sin CUIT. No se usa la
+# PD media del modelo porque su nivel por segmento tiene un sesgo conocido hasta la 1.0.1 (excepción a
+# `cr-pd-calibrada` en cendeu-score). Son tasas de toda la Central, no de los solicitantes de Relevo.
+# `aprobados` es el corte fijado: hasta E.
 
 parametros:
   lgd: 0.5                 # pérdida dada la mora (confirmado)
@@ -20,18 +23,18 @@ segmentos:
   pyme:
     regla: rules/pyme.v4.yaml
     aprobados: [A, B, C, D, E]
-    pd_6m:
-      A: 0.00424
-      B: 0.00743
-      C: 0.01454
-      D: 0.02861
-      E: 0.05655
+    malos_6m:
+      A: 0.00368
+      B: 0.00802
+      C: 0.01914
+      D: 0.03201
+      E: 0.06312
   monotributista:
     regla: rules/monotributista.v4.yaml
     aprobados: [A, B, C, D, E]
-    pd_6m:
-      A: 0.00379
-      B: 0.00734
-      C: 0.01441
-      D: 0.02896
-      E: 0.05706
+    malos_6m:
+      A: 0.00324
+      B: 0.00692
+      C: 0.01373
+      D: 0.02657
+      E: 0.05113

@@ -98,11 +98,11 @@ politica:
   # 73,2%). Evidencia: reportes/politica_por_rating.md del repo del modelo, cohorte 202603.
   # Rechazar F, G, H, I y X. X es un CUIT que ya está en mora de más de 90 días (situación 3 o peor en
   # alguna entidad) o figura como fallecido; no tiene spread. No es "el modelo no pudo ubicarlo" (eso es 404).
-  # SPREADS: calculados con config/politica_spreads.yaml (pérdida esperada + costos + margen); parámetros confirmados por Florencia Margara, 2026-12-02.
+  # SPREADS: calculados con config/politica_spreads.yaml (pérdida esperada con la tasa observada de malos por rating + costos + margen); parámetros confirmados por Florencia Margara, 2026-12-02.
   rechazar_ratings: [F, G, H, I, X]
   derivar_ratings: []
   tasa_base: badlar.tasa
-  spread_por_rating: {A: 4.9, B: 5.2, C: 5.9, D: 7.4, E: 10}
+  spread_por_rating: {A: 4.8, B: 5.2, C: 5.9, D: 7.1, E: 9.5}
   capacidad_pago:
     tipo: cuota_ingreso
     categoria: arca.categoria_monotributo       # padrón de ARCA; ya no sale de la constancia
