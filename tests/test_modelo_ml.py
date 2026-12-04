@@ -324,7 +324,7 @@ def _servicio(http, url=URL):
     servicio._cliente = http
     contenido = servicio.versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"modelo": "pyme-prueba.v1.json", "si_no_disponible": "derivar"}
-    servicio.versiones.publicar("pyme", contenido, "test", "modelo de ML", base=4)
+    servicio.versiones.publicar("pyme", contenido, "test", "modelo de ML", base=5)
     return servicio
 
 
@@ -334,7 +334,7 @@ def test_el_servicio_pide_el_ultimo_periodo_y_guarda_el_que_uso(http):
 
     evaluacion = servicio.repositorio.evaluacion(servicio.evaluar(id)).evaluacion
 
-    assert evaluacion.version_reglas == "pyme.v5" and evaluacion.pd is not None and evaluacion.rating in "ABCDE"
+    assert evaluacion.version_reglas == "pyme.v6" and evaluacion.pd is not None and evaluacion.rating in "ABCDE"
     snapshot = next(s for s in evaluacion.snapshots if s.fuente == "modelo_ml")
     (respuesta,) = snapshot.crudo["respuestas"]
     assert "periodo" not in respuesta["pedido"]
@@ -368,8 +368,8 @@ def test_aviso_si_el_servicio_publica_otra_escala_de_ratings():
 
 def test_sin_modelo_externo_no_hay_avisos_ni_consulta(http):
     servicio = Servicio(Repositorio(), conexion_modelo=ConexionModelo(None))
-    # la v3 no usa modelos externos; la v4 tiene uno en sombra
-    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "sin sombra", base=4)
+    # la v3 no usa modelos externos; desde la v4 decide uno
+    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "sin sombra", base=5)
 
     assert servicio.avisos_modelo("pyme") == []
     assert {m["archivo"] for m in servicio.modelos_disponibles("pyme")} >= {

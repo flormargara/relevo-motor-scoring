@@ -45,7 +45,7 @@ def test_alta_y_evaluacion(reglas_pyme):
 
     guardada = servicio.repositorio.evaluacion(evaluacion_id)
     assert guardada.evaluacion.solicitud.cuit == CUIT_PYME  # normalizado
-    assert guardada.evaluacion.version_reglas == "pyme.v4"
+    assert guardada.evaluacion.version_reglas == "pyme.v5"
     assert guardada.evaluacion.veredicto is Veredicto.APROBADO
     assert {s.fuente for s in guardada.evaluacion.snapshots} >= {"cendeu", "modelo_ml", "documentos"}
     # decide cendeu-pyme, a 6 meses; el scorecard en sombra no consulta el bureau, que es pago
@@ -104,7 +104,7 @@ def test_un_cuit_mal_formado_se_carga_y_el_motor_lo_rechaza():
 
 def _decide_el_scorecard(servicio):
     """Vuelve a publicar la v3, donde decide el scorecard y el bureau (pago) se consulta."""
-    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "decide el scorecard", base=4)
+    servicio.versiones.publicar("pyme", servicio.versiones.contenido("pyme", 3), "test", "decide el scorecard", base=5)
     return servicio
 
 
@@ -197,7 +197,7 @@ def test_el_archivo_de_casos_versionado_carga():
 def test_texto_de_reglas():
     reglas, texto, metricas = armar()[0].texto_reglas("pyme")
 
-    assert reglas.id == "pyme.v4" and "killers:" in texto
+    assert reglas.id == "pyme.v5" and "killers:" in texto
     assert metricas is None  # decide un modelo de ML: sus métricas las publica su repositorio
 
 

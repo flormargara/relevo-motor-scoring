@@ -262,7 +262,7 @@ def test_el_servicio_consulta_todos_los_modelos_en_una_fuente():
     servicio = _servicio(TestClient(crear_app()))
     contenido = servicio.versiones.contenido("pyme", 3)
     contenido["scorecard"] = {"modelo": V1, "sombra": [V2], "si_no_disponible": "derivar"}
-    servicio.versiones.publicar("pyme", contenido, "test", "sombra", base=5)
+    servicio.versiones.publicar("pyme", contenido, "test", "sombra", base=6)
     id = servicio.alta(CUIT_CON_DATOS, "pyme", 10_000_000, 12, {"ventas_anuales": 240_000_000})
 
     evaluacion = servicio.repositorio.evaluacion(servicio.evaluar(id)).evaluacion

@@ -11,7 +11,8 @@
 # (cendeu-score, reportes/politica_por_rating.csv, columna `tasa`): agregados, sin CUIT. No se usa la
 # PD media del modelo porque su nivel por segmento tiene un sesgo conocido hasta la 1.0.1 (excepción a
 # `cr-pd-calibrada` en cendeu-score). Son tasas de toda la Central, no de los solicitantes de Relevo.
-# `aprobados` es el corte fijado: hasta E.
+# `aprobados` es el corte fijado: hasta E. `derivados` son los ratings que van a un analista y de qué
+# rating toman el spread de la oferta de referencia: la PD de X (1.0) es una convención y no sirve para calcularlo.
 
 parametros:
   lgd: 0.5                 # pérdida dada la mora (confirmado)
@@ -21,8 +22,9 @@ parametros:
 
 segmentos:
   pyme:
-    regla: rules/pyme.v4.yaml
+    regla: rules/pyme.v5.yaml
     aprobados: [A, B, C, D, E]
+    derivados: {X: E}
     malos_6m:
       A: 0.00368
       B: 0.00802
@@ -30,8 +32,9 @@ segmentos:
       D: 0.03201
       E: 0.06312
   monotributista:
-    regla: rules/monotributista.v4.yaml
+    regla: rules/monotributista.v5.yaml
     aprobados: [A, B, C, D, E]
+    derivados: {X: E}
     malos_6m:
       A: 0.00324
       B: 0.00692
