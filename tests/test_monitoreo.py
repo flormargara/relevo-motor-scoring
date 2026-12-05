@@ -226,3 +226,55 @@ def test_intervalo_wilson():
     bajo, alto = intervalo_wilson(10, 100)
     assert bajo == pytest.approx(0.0552, abs=1e-3) and alto == pytest.approx(0.1744, abs=1e-3)
     assert intervalo_wilson(0, 20)[0] == 0
+
+
+def _con_rating(modelo: str, id: str, rating: str, pd: float) -> Otorgada:
+    return Otorgada(id, "pyme", datetime(2026, 1, 5), "pyme.v5", rating, pd, 12, modelo)
+
+
+def test_cada_modelo_tiene_su_escala_de_ratings():
+    """La A de un modelo no es la A de otro: no se suman, y el orden se mira dentro de cada escala."""
+    central = [_con_rating("central@1", f"ca{i}", "A", 0.01) for i in range(60)]
+    central += [_con_rating("central@1", f"cb{i}", "B", 0.05) for i in range(60)]
+    control = [_con_rating("control.json", f"sa{i}", "A", 0.03) for i in range(60)]
+    defaults = {"ca": 1, "cb": 6, "sa": 4}  # control A defaultea más que central B, pero son escalas distintas
+    registros = [
+        _registro(o.solicitud_id, 12, {6: 90} if int(o.solicitud_id[2:]) < defaults[o.solicitud_id[:2]] else None)
+        for o in central + control
+    ]
+
+    informe = calcular(central + control, registros)
+
+    assert [(g.modelo, g.clave, g.creditos) for g in informe.por_rating] == [
+        ("central@1", "A", 60),
+        ("central@1", "B", 60),
+        ("control.json", "A", 60),
+    ]
+    assert set(informe.por_rating_cohorte) == {("central@1", "A"), ("central@1", "B"), ("control.json", "A")}
+    assert not any("Se rompe el orden" in a.texto for a in informe.alertas)
+
+
+def test_el_orden_roto_dentro_de_un_modelo_dice_de_cual():
+    otorgadas = [_con_rating("central@1", f"a{i}", "A", 0.02) for i in range(60)]
+    otorgadas += [_con_rating("central@1", f"c{i}", "C", 0.08) for i in range(60)]
+    otorgadas += [_con_rating("control.json", f"s{i}", "A", 0.02) for i in range(60)]
+    en_default = {f"a{i}" for i in range(6)} | {"c0", "c1"}  # la A de la Central defaultea más que su C
+    registros = [_registro(o.solicitud_id, 12, {6: 90} if o.solicitud_id in en_default else None) for o in otorgadas]
+
+    alertas = [a.texto for a in calcular(otorgadas, registros).alertas]
+
+    assert any(t.startswith("Se rompe el orden de central@1: el rating A defaultea más que el C") for t in alertas)
+
+
+def test_clave_rating():
+    from relevo.monitoreo import clave_rating
+
+    assert clave_rating("central@1", "A") == "central@1 · A" and clave_rating(None, "A") == "A"
+
+
+def test_el_orden_no_se_mira_con_pocos_creditos():
+    otorgadas = [_con_rating("m", f"a{i}", "A", 0.02) for i in range(10)]
+    otorgadas += [_con_rating("m", f"c{i}", "C", 0.08) for i in range(60)]
+    registros = [_registro(o.solicitud_id, 12, {6: 90} if o.solicitud_id in ("a0", "a1") else None) for o in otorgadas]
+
+    assert not any("Se rompe el orden" in a.texto for a in calcular(otorgadas, registros).alertas)

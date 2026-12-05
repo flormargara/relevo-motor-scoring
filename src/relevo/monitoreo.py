@@ -74,6 +74,7 @@ class Grupo:
     mora_temprana_base: int  # créditos con MESES_MORA_TEMPRANA meses observados
     mora_temprana: int  # de esos, los que tuvieron 30+ días de mora
     estado: str  # verde | amarillo | rojo | sobreestima | pocos-datos
+    modelo: str | None = None  # en los cortes por rating: el modelo de esa escala (None: no se registró)
 
     @property
     def ratio(self) -> float | None:
@@ -131,11 +132,11 @@ class Informe:
     corte: date | None  # el último mes informado por la entidad
     embudo: Embudo
     total: Grupo
-    por_rating: list[Grupo]
+    por_rating: list[Grupo]  # por modelo y rating: cada modelo tiene su escala
     por_cohorte: list[Grupo]  # mes de desembolso, de la más vieja a la más nueva
     por_segmento: list[Grupo]
     por_version: list[Grupo]
-    por_rating_cohorte: dict[str, list[Grupo]]  # rating -> sus cohortes
+    por_rating_cohorte: dict[tuple[str | None, str], list[Grupo]]  # (modelo, rating) -> sus cohortes
     alertas: list[Alerta] = field(default_factory=list)
     por_modelo: list[ResumenModelo] = field(default_factory=list)
 
@@ -174,6 +175,12 @@ class _Credito:
 SIN_MODELO = "sin registrar"  # créditos de evaluaciones que no guardaron el modelo que decidió
 
 
+def clave_rating(modelo: str | None, rating: str) -> str:
+    """Cómo se nombra un rating fuera del informe (factores del simulador, chat). Cada modelo tiene su
+    escala: la A de uno no es la A de otro. Sin modelo registrado, el rating solo."""
+    return f"{modelo} · {rating}" if modelo else rating
+
+
 def calcular(
     otorgadas: Iterable[Otorgada],
     registros: Iterable[RegistroCartera],
@@ -197,15 +204,19 @@ def calcular(
             grupos[clave(c)].append(c)
         return [_grupo(k, grupos[k], umbrales) for k in sorted(grupos, key=orden)]
 
-    ratings = sorted({c.otorgada.rating for c in desembolsados})
+    # por modelo y rating: cada modelo tiene su escala, y la A de uno no es la A de otro
+    por_escala: dict[tuple[str | None, str], list[_Credito]] = defaultdict(list)
+    for c in desembolsados:
+        por_escala[(c.otorgada.modelo, c.otorgada.rating)].append(c)
+    escalas = sorted(por_escala, key=lambda k: (k[0] or "", k[1]))
+    por_rating = [_grupo(r, por_escala[(m, r)], umbrales, modelo=m) for m, r in escalas]
     por_rating_cohorte = {
-        rating: [
-            _grupo(k, [c for c in desembolsados if c.otorgada.rating == rating and c.cohorte == k], umbrales)
-            for k in sorted({c.cohorte for c in desembolsados if c.otorgada.rating == rating})
+        (m, r): [
+            _grupo(k, [c for c in por_escala[(m, r)] if c.cohorte == k], umbrales, modelo=m)
+            for k in sorted({c.cohorte for c in por_escala[(m, r)]})
         ]
-        for rating in ratings
+        for m, r in escalas
     }
-    por_rating = cortar(lambda c: c.otorgada.rating)
     por_cohorte = cortar(lambda c: c.cohorte)
     por_modelo = _por_modelo(desembolsados, decisiones, umbrales)
     return Informe(
@@ -269,7 +280,7 @@ def _alertas_por_modelo(por_modelo: list[ResumenModelo]) -> list[Alerta]:
     ]
 
 
-def _grupo(clave: str, creditos: list[_Credito], umbrales: Umbrales) -> Grupo:
+def _grupo(clave: str, creditos: list[_Credito], umbrales: Umbrales, modelo: str | None = None) -> Grupo:
     maduros = [c for c in creditos if c.meses >= MESES_MINIMOS]
     esperados = sum(c.esperado for c in maduros)
     observados = sum(c.en_default for c in maduros)
@@ -286,6 +297,7 @@ def _grupo(clave: str, creditos: list[_Credito], umbrales: Umbrales) -> Grupo:
         mora_temprana_base=len(tempranos),
         mora_temprana=sum(c.registro.peor_mora(MESES_MORA_TEMPRANA) >= DIAS_MORA_TEMPRANA for c in tempranos),
         estado=_estado(len(maduros), observados, esperados, ic, umbrales),
+        modelo=modelo,
     )
 
 
@@ -323,33 +335,44 @@ def intervalo_wilson(casos: int, total: int, z: float = Z) -> tuple[float, float
     return max(0.0, centro - margen), min(1.0, centro + margen)
 
 
-def _alertas(por_rating: list[Grupo], por_rating_cohorte: dict[str, list[Grupo]], umbrales: Umbrales) -> list[Alerta]:
+def _alertas(
+    por_rating: list[Grupo], por_rating_cohorte: dict[tuple[str | None, str], list[Grupo]], umbrales: Umbrales
+) -> list[Alerta]:
     alertas = []
+    varios = len({g.modelo for g in por_rating}) > 1
+    de = (lambda m: f" de {m or SIN_MODELO}") if varios else (lambda m: "")
     for g in por_rating:
         if g.estado in ("amarillo", "rojo"):
             alertas.append(
                 Alerta(
                     g.estado,
-                    f"Rating {g.clave}: {g.observados} defaults observados contra {_d(g.esperados, 1)} esperados "
-                    f"(O/E {_d(g.ratio)}, IC 95% {_d(g.ic[0])}–{_d(g.ic[1])}). El modelo subestima el riesgo.",
+                    f"Rating {g.clave}{de(g.modelo)}: {g.observados} defaults observados contra "
+                    f"{_d(g.esperados, 1)} esperados (O/E {_d(g.ratio)}, IC 95% {_d(g.ic[0])}–{_d(g.ic[1])}). "
+                    "El modelo subestima el riesgo.",
                 )
             )
 
-    # orden: con la exposición de cada uno, un rating peor tiene que defaultear más
-    tasas = [(g.clave, g.pd_12m, g.observados / (g.creditos * g.meses_promedio / 12)) for g in por_rating if g.creditos]
-    tasas.sort(key=lambda t: t[1])
-    for (mejor, _, tasa_mejor), (peor, _, tasa_peor) in zip(tasas, tasas[1:], strict=False):
-        if tasa_mejor > tasa_peor:
-            alertas.append(
-                Alerta(
-                    "amarillo",
-                    f"Se rompe el orden: el rating {mejor} defaultea más que el {peor} "
-                    f"({_pct(tasa_mejor)} contra {_pct(tasa_peor)} anualizado).",
+    # orden, dentro de la escala de cada modelo: con la exposición de cada uno, un rating peor tiene que
+    # defaultear más. Con menos de creditos_minimos no se opina, como en el O/E.
+    for modelo in dict.fromkeys(g.modelo for g in por_rating):
+        tasas = [
+            (g.clave, g.pd_12m, g.observados / (g.creditos * g.meses_promedio / 12))
+            for g in por_rating
+            if g.modelo == modelo and g.creditos >= umbrales.creditos_minimos
+        ]
+        tasas.sort(key=lambda t: t[1])
+        for (mejor, _, tasa_mejor), (peor, _, tasa_peor) in zip(tasas, tasas[1:], strict=False):
+            if tasa_mejor > tasa_peor:
+                alertas.append(
+                    Alerta(
+                        "amarillo",
+                        f"Se rompe el orden{de(modelo)}: el rating {mejor} defaultea más que el {peor} "
+                        f"({_pct(tasa_mejor)} contra {_pct(tasa_peor)} anualizado).",
+                    )
                 )
-            )
 
-    for rating, cohortes in por_rating_cohorte.items():
-        if (alerta := _mora_temprana(rating, cohortes, umbrales)) is not None:
+    for (modelo, rating), cohortes in por_rating_cohorte.items():
+        if (alerta := _mora_temprana(f"{rating}{de(modelo)}", cohortes, umbrales)) is not None:
             alertas.append(alerta)
 
     alertas.sort(key=lambda a: a.nivel != "rojo")

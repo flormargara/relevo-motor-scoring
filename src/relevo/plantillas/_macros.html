@@ -58,3 +58,15 @@
     </tbody>
   </table>
 {% endmacro %}
+{# Por rating: una tabla por modelo cuando hay más de uno, porque cada modelo tiene su escala. #}
+{% macro tabla_ratings(grupos) %}
+  {% set modelos = grupos | map(attribute="modelo") | unique | list %}
+  {% if modelos | length > 1 %}
+    {% for m in modelos %}
+      <h3 style="margin: {{ '0' if loop.first else '16px' }} 0 6px; font-size: 14px;">{{ m or "Sin modelo registrado" }}</h3>
+      {{ tabla(grupos | selectattr("modelo", "equalto", m) | list, "Rating") }}
+    {% endfor %}
+  {% else %}
+    {{ tabla(grupos, "Rating") }}
+  {% endif %}
+{% endmacro %}

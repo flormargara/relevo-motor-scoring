@@ -25,7 +25,7 @@ from typing import Any, Protocol
 from relevo.cartera import CarteraInvalida
 from relevo.clientes_claude import ClienteClaude
 from relevo.dominio import Veredicto
-from relevo.monitoreo import Grupo, Informe, ResumenModelo
+from relevo.monitoreo import Grupo, Informe, ResumenModelo, clave_rating
 from relevo.reglas import ReglasInvalidas
 from relevo.repositorio import EvaluacionGuardada
 from relevo.simulador import CambioInvalido, Simulacion
@@ -90,7 +90,8 @@ Análisis disponibles (elegí uno):
 - "monitoreo": cómo se comporta la cartera otorgada contra la PD del scorecard: default \
 esperado contra observado (O/E) por rating, cohorte de desembolso, segmento, versión de \
 reglas y modelo que decidió (con un split, compara los modelos: aprobación, calibración de la PD y \
-default en una ventana común); mora temprana; alertas; embudo otorgadas → convertidas → desembolsadas.
+default en una ventana común); mora temprana; alertas; embudo otorgadas → convertidas → desembolsadas. \
+Los ratings van por modelo: cada modelo tiene su escala.
   {{"analisis": "monitoreo"}}
 
 - "evaluaciones": qué decidió el motor: solicitudes por veredicto, segmento y rating, motivos \
@@ -251,6 +252,8 @@ pueden comparar. calibracion_de_la_pd dice si la PD de cada uno está calibrada 
 horizonte). default_ventana_comun mide a todos en la misma ventana y compara cada modelo junto \
 con su política (cada uno aprueba con sus reglas), no solo cómo ordena. Si los intervalos se \
 superponen, decí que todavía no alcanza para elegir uno; no declares un ganador.
+- Los ratings son de la escala de cada modelo (por_rating trae el modelo): la A de un modelo no es \
+la A de otro, así que no los compares ni los sumes entre modelos.
 - Simulación: el motor se volvió a correr sobre los datos ya consultados, sin consultar \
 fuentes. Las solicitudes "no evaluables" necesitaban una fuente que no se consultó en su \
 momento y quedaron fuera de la comparación: mencionalas si son muchas. De "los que salen" hay \
@@ -365,12 +368,14 @@ def _informe(informe: Informe) -> dict[str, Any]:
         "corte_de_la_cartera": informe.corte.isoformat() if informe.corte else None,
         "embudo": asdict(informe.embudo),
         "total": _grupo(informe.total),
-        "por_rating": [_grupo(g) for g in informe.por_rating],
+        "por_rating": [_grupo(g) | {"modelo": g.modelo} for g in informe.por_rating],
         "por_cohorte_de_desembolso": [_grupo(g) for g in informe.por_cohorte],
         "por_segmento": [_grupo(g) for g in informe.por_segmento],
         "por_version_de_reglas": [_grupo(g) for g in informe.por_version],
         "por_modelo": [_modelo(m) for m in informe.por_modelo],
-        "por_rating_y_cohorte": {r: [_grupo(g) for g in gs] for r, gs in informe.por_rating_cohorte.items()},
+        "por_rating_y_cohorte": {
+            clave_rating(m, r): [_grupo(g) for g in gs] for (m, r), gs in informe.por_rating_cohorte.items()
+        },
         "alertas": [asdict(a) for a in informe.alertas],
     }
 
