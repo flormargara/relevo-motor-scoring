@@ -32,7 +32,7 @@ from relevo.cartera import HORIZONTE_MESES, RegistroCartera, pd_a_horizonte
 from relevo.consultor import NoDisponible, ResultadoFuente, Snapshot
 from relevo.diff_reglas import Cambio
 from relevo.dominio import Evaluacion, Veredicto
-from relevo.monitoreo import Grupo, calcular, clave_rating
+from relevo.monitoreo import Grupo, calcular, clave_rating, conteo_por_rating
 from relevo.motor import evaluar
 from relevo.reglas import Reglas
 from relevo.repositorio import EvaluacionGuardada, Otorgada
@@ -47,6 +47,12 @@ class ConsultorDeSnapshots:
     def __init__(self, snapshots: Iterable[Snapshot]):
         self._resultados = {s.fuente: s.resultado for s in snapshots}
         self.faltantes: list[str] = []
+
+    def es_paga(self, fuente: str) -> bool:
+        """Para los modelos que no deciden (sombra y los otros del split): una fuente que no se consultó
+        en su momento cuenta como paga, así no la piden y no dejan la solicitud afuera (en la app nunca
+        disparan una fuente paga; acá no se puede consultar ninguna)."""
+        return fuente not in self._resultados
 
     def variables(self, fuente: str) -> ResultadoFuente:
         if fuente in self._resultados:
@@ -148,7 +154,7 @@ def simular(
             monto=sum(e.oferta.monto for e in aprobadas if e.oferta),
             pd_promedio=_promedio(_pd_12m(e) for e in aprobadas),
             pd_corregida_promedio=_promedio(_corregida(e, factores) for e in aprobadas),
-            aprobadas_por_rating=dict(sorted(Counter(e.rating for e in aprobadas if e.rating).items())),
+            aprobadas_por_rating=conteo_por_rating(aprobadas),
         )
 
     otorgadas_por_id = {o.solicitud_id: o for o in otorgadas}
@@ -233,6 +239,9 @@ def aplicar_cambios(contenido: Mapping, operaciones: Iterable[Mapping]) -> dict:
     - ``{"op": "agregar_regla", "seccion": "derivaciones", "regla": {"id": ..., "descripcion": ...,
       "condicion": ...}, "despues_de": "id opcional"}``
     - ``{"op": "quitar_regla", "seccion": "killers", "id": "..."}``
+    - ``{"op": "promover_modelo", "modelo": "cendeu-pyme.1.0.0.json", "sombra": true}``: ese modelo (del
+      split o de la sombra) pasa a decidir todas las solicitudes; los demás quedan en sombra (salvo
+      ``"sombra": false``). Si tenía una política propia (``politica_por_modelo``), pasa a ser la política.
     """
     resultado = copy.deepcopy(dict(contenido))
     for operacion in operaciones:
@@ -265,6 +274,8 @@ def aplicar_cambios(contenido: Mapping, operaciones: Iterable[Mapping]) -> dict:
             case "quitar_regla":
                 reglas = _seccion(resultado, operacion)
                 reglas.remove(_regla(resultado, operacion))
+            case "promover_modelo":
+                _promover(resultado, operacion)
             case otra:
                 raise CambioInvalido(f"operación desconocida: {otra!r}")
     return resultado
@@ -280,6 +291,31 @@ def _poner(contenido: dict, ruta: str, valor: object) -> None:
             raise CambioInvalido(f"no existe {ruta!r} en las reglas")
         nodo = nodo[parte]
     nodo[partes[-1]] = valor
+
+
+def _promover(contenido: dict, operacion: Mapping) -> None:
+    """El campeón contra retador (ADR 0010): un modelo del split o de la sombra pasa a decidir el 100 %."""
+    scorecard = contenido.get("scorecard")
+    if not isinstance(scorecard, dict):
+        raise CambioInvalido("las reglas no tienen scorecard")
+    deciden = [b.get("modelo") for b in scorecard.get("split") or []] or [scorecard.get("modelo")]
+    en_sombra = list(scorecard.get("sombra") or [])
+    modelo = operacion.get("modelo")
+    if modelo not in deciden + en_sombra:
+        opciones = ", ".join(str(m) for m in deciden + en_sombra)
+        raise CambioInvalido(f"{modelo!r} no está en el split ni en la sombra (se puede promover: {opciones})")
+    if deciden == [modelo]:
+        raise CambioInvalido(f"{modelo} ya decide todas las solicitudes")
+    otros = [m for m in deciden + en_sombra if m != modelo]
+    nuevo: dict = {"modelo": modelo}
+    if operacion.get("sombra", True) and otros:
+        nuevo["sombra"] = otros
+    if "si_no_disponible" in scorecard:
+        nuevo["si_no_disponible"] = scorecard["si_no_disponible"]
+    contenido["scorecard"] = nuevo
+    propias = contenido.pop("politica_por_modelo", None) or {}
+    if modelo in propias:  # decide con la política que ya tenía en el split
+        contenido["politica"] = propias[modelo]
 
 
 def _seccion(contenido: dict, operacion: Mapping) -> list:

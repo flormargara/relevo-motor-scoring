@@ -9,6 +9,7 @@ from test_monitoreo import _otorgada, _registro
 from conftest import BASE_PYME, armar_consultor, solicitud_pyme
 from relevo.cartera import pd_a_horizonte
 from relevo.dominio import Veredicto
+from relevo.identificacion import es_valido
 from relevo.monitoreo import calcular
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_REGLAS, ReglasInvalidas
@@ -215,14 +216,119 @@ def test_el_repositorio_da_la_ultima_evaluacion_de_cada_solicitud(tmp_path, vers
     assert repo.ultimas_evaluaciones("monotributista") == []
 
 
-def test_una_fuente_que_pide_solo_la_sombra_no_deja_la_solicitud_afuera(versiones):
+def test_sin_la_fuente_paga_del_modelo_que_decide_no_es_evaluable(versiones):
     """En la v4 el bureau (pago) lo pide el scorecard del control (10 %) cuando le toca decidir.
 
-    Sin ese dato, no evaluable."""
-    caso = _caso(versiones, "a")
-    snapshots = tuple(s for s in caso.evaluacion.snapshots if s.fuente != "bureau")
-    caso = replace(caso, evaluacion=replace(caso.evaluacion, snapshots=snapshots))
+    Sin ese dato, no evaluable. En el brazo de la Central, en cambio, el bureau puede faltar."""
+    caso = _caso_de(versiones, "pyme.v2.json", "a", sin=("bureau",))
 
     simulacion = _simular(versiones, [caso])
 
     assert simulacion.no_evaluables == {"bureau": 1} and simulacion.vigente.evaluadas == 0
+
+
+# --- promover un modelo (campeón contra retador) -----------------------------------------
+
+CUITS_PYME = [c for c in (f"30{i:09d}" for i in range(3000)) if es_valido(c)]
+
+
+def _caso_de(versiones, modelo_id: str, id: str, sin: tuple[str, ...] = (), **cambios) -> EvaluacionGuardada:
+    """Una evaluación de un solicitante del brazo ``modelo_id``, con lo que se consultó en la app: el
+    otro modelo del split nunca dispara una fuente paga, así que puede faltar (``sin``)."""
+    reglas = versiones.reglas("pyme")
+    cuit = next(c for c in CUITS_PYME if reglas.asignar(c).id == modelo_id)
+    consultor = armar_consultor(BASE_PYME, **cambios)
+    for fuente in BASE_PYME:
+        if fuente not in sin:
+            consultor.variables(fuente)
+    evaluacion = evaluar(solicitud_pyme(cuit), reglas, consultor)
+    snapshots = tuple(s for s in evaluacion.snapshots if s.fuente not in sin)
+    return EvaluacionGuardada(1, id, datetime(2026, 1, 5), replace(evaluacion, snapshots=snapshots), None)
+
+
+def test_promover_la_central_deja_al_scorecard_en_sombra(versiones):
+    contenido = aplicar_cambios(
+        versiones.contenido("pyme"), [{"op": "promover_modelo", "modelo": "cendeu-pyme.1.0.0.json"}]
+    )
+
+    reglas, cambios = versiones.candidata("pyme", contenido)
+
+    assert reglas.scorecard.id == "cendeu-pyme@1.0.0" and reglas.split == ()
+    assert [s.id for s in reglas.sombra] == ["pyme.v2.json"]
+    assert "politica_por_modelo" not in contenido and reglas.politica.rechazar_ratings == ("F", "G", "H", "I")
+    assert {c.que for c in cambios} >= {"Scorecard · split", "Scorecard · modelos en sombra"}
+
+
+def test_promover_el_scorecard_le_da_su_politica(versiones):
+    contenido = aplicar_cambios(
+        versiones.contenido("pyme"), [{"op": "promover_modelo", "modelo": "pyme.v2.json", "sombra": False}]
+    )
+
+    reglas, _ = versiones.candidata("pyme", contenido)
+
+    assert reglas.scorecard.id == "pyme.v2.json" and reglas.sombra == ()
+    assert reglas.politica.rechazar_ratings == ("E",)  # la que tenía el control en politica_por_modelo
+
+
+@pytest.mark.parametrize(
+    ("modelo", "error"), [("otro.json", "no está en el split ni en la sombra"), ("pyme.v2.json", "ya decide")]
+)
+def test_promover_un_modelo_invalido(versiones, modelo, error):
+    contenido = versiones.contenido("pyme")
+    if modelo == "pyme.v2.json":
+        contenido = aplicar_cambios(contenido, [{"op": "promover_modelo", "modelo": modelo}])
+
+    with pytest.raises(CambioInvalido, match=error):
+        aplicar_cambios(contenido, [{"op": "promover_modelo", "modelo": modelo}])
+
+
+def test_con_split_el_otro_modelo_no_deja_afuera_la_solicitud(versiones):
+    """En la app, el modelo que no decide no consulta fuentes pagas: el bureau del scorecard puede
+    faltar en el brazo de la Central, y eso no saca la solicitud de la simulación."""
+    caso = _caso_de(versiones, "cendeu-pyme@1.0.0", "a", sin=("bureau",))
+
+    simulacion = _simular(
+        versiones, [caso], [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": ["E", "F", "G", "H", "I"]}]
+    )
+
+    assert simulacion.no_evaluables == {} and simulacion.vigente.evaluadas == 1
+
+
+def test_promover_la_central_cambia_solo_el_brazo_del_control(versiones):
+    rechaza = {
+        "modelo_ml": {
+            "modelos": {
+                "cendeu-pyme@1.0.0": {
+                    **BASE_PYME["modelo_ml"]["modelos"]["cendeu-pyme@1.0.0"],
+                    "rating": "G",
+                    "pd": 0.2,
+                }
+            }
+        }
+    }
+    control = _caso_de(versiones, "pyme.v2.json", "c", **rechaza)
+    central = _caso_de(versiones, "cendeu-pyme@1.0.0", "p", sin=("bureau",))
+    assert control.evaluacion.veredicto is Veredicto.APROBADO  # el scorecard lo aprueba
+
+    simulacion = _simular(
+        versiones, [control, central], [{"op": "promover_modelo", "modelo": "cendeu-pyme.1.0.0.json"}]
+    )
+
+    assert simulacion.matriz == {("APROBADO", "RECHAZADO"): 1, ("APROBADO", "APROBADO"): 1}
+    assert simulacion.salen.solicitudes == 1 and simulacion.no_evaluables == {}
+
+
+def test_las_aprobadas_por_rating_van_por_modelo(versiones):
+    control = _caso_de(versiones, "pyme.v2.json", "c")
+    central = _caso_de(versiones, "cendeu-pyme@1.0.0", "p")
+
+    simulacion = _simular(
+        versiones, [control, central], [{"op": "promover_modelo", "modelo": "cendeu-pyme.1.0.0.json"}]
+    )
+
+    rating_control, rating_central = control.evaluacion.rating, central.evaluacion.rating
+    assert simulacion.vigente.aprobadas_por_rating == {
+        f"cendeu-pyme@1.0.0 · {rating_central}": 1,
+        f"pyme.v2.json · {rating_control}": 1,
+    }
+    assert set(simulacion.candidata.aprobadas_por_rating) == {"C"}  # un solo modelo: la letra sola

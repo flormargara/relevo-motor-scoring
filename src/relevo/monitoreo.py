@@ -32,12 +32,13 @@ No guarda nada: la cartera es de la entidad y se lee en cada consulta.
 from __future__ import annotations
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
 from relevo.cartera import DIAS_DEFAULT, RegistroCartera, pd_a_horizonte
+from relevo.dominio import Evaluacion
 from relevo.repositorio import DecisionesModelo, Otorgada
 
 MESES_MINIMOS = 3  # antes no se puede llegar a 90 días de mora
@@ -179,6 +180,14 @@ def clave_rating(modelo: str | None, rating: str) -> str:
     """Cómo se nombra un rating fuera del informe (factores del simulador, chat). Cada modelo tiene su
     escala: la A de uno no es la A de otro. Sin modelo registrado, el rating solo."""
     return f"{modelo} · {rating}" if modelo else rating
+
+
+def conteo_por_rating(evaluaciones: Iterable[Evaluacion]) -> dict[str, int]:
+    """Cuántas hay por rating; con más de un modelo, por modelo y rating, porque cada uno tiene su escala."""
+    con_rating = [e for e in evaluaciones if e.rating]
+    varios = len({e.modelo for e in con_rating}) > 1
+    claves = Counter(clave_rating(e.modelo if varios else None, e.rating) for e in con_rating)
+    return dict(sorted(claves.items()))
 
 
 def calcular(
