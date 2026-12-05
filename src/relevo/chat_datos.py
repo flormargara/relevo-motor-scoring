@@ -25,7 +25,7 @@ from typing import Any, Protocol
 from relevo.cartera import CarteraInvalida
 from relevo.clientes_claude import ClienteClaude
 from relevo.dominio import Veredicto
-from relevo.monitoreo import Grupo, Informe, ResumenModelo, clave_rating
+from relevo.monitoreo import Grupo, Informe, ResumenModelo, clave_rating, conteo_por_rating
 from relevo.reglas import ReglasInvalidas
 from relevo.repositorio import EvaluacionGuardada
 from relevo.simulador import CambioInvalido, Simulacion
@@ -113,6 +113,9 @@ clave de politica o scorecard, con la ruta separada por puntos)
   - {{"op": "agregar_regla", "seccion": "killers" | "derivaciones", "regla": {{"id": "...", \
 "descripcion": "...", "condicion": "...", "si_no_disponible": "continuar"}}, "despues_de": "<id opcional>"}}
   - {{"op": "quitar_regla", "seccion": "killers" | "derivaciones", "id": "<id>"}}
+  - {{"op": "promover_modelo", "modelo": "<archivo del modelo, p. ej. cendeu-pyme.1.0.0.json>"}}: \
+campeón contra retador. Ese modelo (del split o de la sombra) decide todas las solicitudes y los \
+demás quedan en sombra; si tenía política propia (politica_por_modelo), pasa a ser la política.
   Las condiciones usan solo las variables del catálogo del flujo, con comparaciones, and/or/not, \
 + - * / y listas de constantes. Si el analista pide algo sobre lo que ya simuló ("y si además…"), \
 partí de los cambios del pedido anterior y sumá los nuevos.
@@ -216,7 +219,7 @@ def resumen_evaluaciones(evaluaciones: Sequence[EvaluacionGuardada]) -> dict[str
             "solicitudes": len(del_segmento),
             "por_veredicto": dict(Counter(e.veredicto.value for e in del_segmento)),
             "tasa_aprobacion": round(len(aprobadas) / len(del_segmento), 4),
-            "aprobadas_por_rating": dict(sorted(Counter(e.rating for e in aprobadas if e.rating).items())),
+            "aprobadas_por_rating": conteo_por_rating(aprobadas),
             "motivos_mas_frecuentes": dict(motivos.most_common(10)),
             "monto_pedido_promedio": round(sum(e.solicitud.monto for e in del_segmento) / len(del_segmento)),
             "monto_ofrecido_promedio": round(sum(e.oferta.monto for e in aprobadas if e.oferta) / len(aprobadas))
@@ -256,10 +259,14 @@ superponen, decí que todavía no alcanza para elegir uno; no declares un ganado
 la A de otro, así que no los compares ni los sumes entre modelos.
 - Simulación: el motor se volvió a correr sobre los datos ya consultados, sin consultar \
 fuentes. Las solicitudes "no evaluables" necesitaban una fuente que no se consultó en su \
-momento y quedaron fuera de la comparación: mencionalas si son muchas. De "los que salen" hay \
+momento y quedaron fuera de la comparación: mencionalas si son muchas. Al promover un modelo, \
+las solicitudes de los otros brazos que no tienen sus fuentes pagas (p. ej. el bureau del \
+scorecard) quedan no evaluables: la comparación es solo sobre las que sí tienen, y decilo. Las \
+que cambian son las de los otros brazos: en el brazo del modelo promovido nada cambia. De "los que salen" hay \
 default real observado si tuvieron crédito. "Los que entran" nunca tuvieron crédito: solo hay \
 PD estimada, y decilo. Las PD de la simulación están llevadas a 12 meses. La PD corregida \
-multiplica la del modelo por el O/E de su rating en el monitoreo. Los cambios de una \
+multiplica la del modelo por el O/E de su rating en el monitoreo, solo si ese O/E es \
+significativo (IC 95 % sin el 1); si no, el factor es 1 y la PD queda como está. Los cambios de una \
 simulación son acumulativos: si al sumar un cambio el \
 resultado es igual al de la simulación anterior, ese cambio no afecta a ninguna solicitud de \
 la base; decilo así.
