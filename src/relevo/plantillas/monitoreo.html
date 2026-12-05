@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set seccion = "monitoreo" %}
 {% block titulo %}Monitoreo{% endblock %}
-{% from "_macros.html" import tabla, estado %}
+{% from "_macros.html" import tabla, tabla_modelos, estado %}
 {% block contenido %}
 <h1>Monitoreo de cartera</h1>
 <p class="sub">Default observado contra la PD del scorecard, con la cartera que informa la entidad{% if informe and informe.corte %} hasta {{ informe.corte.strftime("%m/%Y") }}{% endif %}.</p>
@@ -33,6 +33,14 @@
     <p class="suave">Sin alertas: el default observado acompaña a la PD del scorecard.</p>
   {% endfor %}
 </section>
+
+{% if informe.por_modelo | length > 1 %}
+<section class="tarjeta" id="modelos">
+  <h2>Por modelo</h2>
+  <p class="suave" style="margin-top: 0;">Con el split, cada solicitante cae al azar en un modelo, así que se pueden comparar. Evaluadas son las solicitudes que llegaron al modelo (las que corta un killer antes no son de ninguno), y sobre ellas se calculan la aprobación y la derivación. El O/E dice si la PD de cada modelo está calibrada, a su propio horizonte. El default compara a todos en la misma ventana, la del horizonte más corto (90 días de mora o más en esos meses), y mide cada modelo junto con su política.</p>
+  {{ tabla_modelos(informe.por_modelo) }}
+</section>
+{% endif %}
 
 <section class="tarjeta">
   <h2>Por rating</h2>

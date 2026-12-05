@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS evaluaciones (
     pd REAL,
     rating TEXT,
     horizonte_meses INTEGER,     -- de la PD; NULL en las evaluaciones anteriores (eran a 12 meses)
+    modelo TEXT,                 -- el que decidió (con split, el que le tocó); NULL si se cortó antes del modelo
     oferta TEXT,
     traza TEXT NOT NULL,
     fuentes_no_consultadas TEXT NOT NULL,
@@ -173,6 +174,18 @@ class Otorgada:
     rating: str
     pd: float
     horizonte_meses: int = HORIZONTE_MESES  # el de la PD; las evaluaciones viejas eran a 12 meses
+    modelo: str | None = None  # el que decidió
+
+
+@dataclass(frozen=True)
+class DecisionesModelo:
+    """Qué decidió cada modelo con las solicitudes que llegaron a él (última evaluación de cada una)."""
+
+    modelo: str
+    evaluadas: int
+    aprobadas: int
+    derivadas: int
+    rechazadas: int
 
 
 @dataclass(frozen=True)
@@ -223,6 +236,21 @@ class SolicitudInexistente(LookupError):
     pass
 
 
+# Para las evaluaciones guardadas antes de la columna ``modelo``: el paso ``rating`` nombra al modelo
+# (con split, el asignado; si es de ML, modelo@versión; si es de puntos, el archivo). Si el modelo de ML
+# no dio PD, no hay paso ``rating`` pero sí uno ``scorecard`` con modelo@versión. Si un killer cortó
+# antes del modelo, no hay ninguno de los dos y queda NULL.
+MODELO_DESDE_TRAZA = """
+UPDATE evaluaciones SET modelo = coalesce(
+    (SELECT coalesce(json_extract(p.value, '$.detalle.split.asignado'), json_extract(p.value, '$.detalle.externo'),
+                     json_extract(p.value, '$.detalle.modelo'))
+     FROM json_each(evaluaciones.traza) p WHERE json_extract(p.value, '$.etapa') = 'rating' LIMIT 1),
+    (SELECT json_extract(p.value, '$.regla') FROM json_each(evaluaciones.traza) p
+     WHERE json_extract(p.value, '$.etapa') = 'scorecard' AND json_extract(p.value, '$.regla') LIKE '%@%' LIMIT 1)
+) WHERE modelo IS NULL
+"""
+
+
 class Repositorio:
     def __init__(self, ruta: Path | str = ":memory:"):
         if ruta != ":memory:":
@@ -238,6 +266,9 @@ class Repositorio:
             columnas = {fila[1] for fila in self._conexion.execute("PRAGMA table_info(evaluaciones)")}
             if "horizonte_meses" not in columnas:  # base creada antes de los modelos con otro horizonte
                 self._conexion.execute("ALTER TABLE evaluaciones ADD COLUMN horizonte_meses INTEGER")
+            if "modelo" not in columnas:  # base creada antes del monitoreo por modelo: se lee de la traza
+                self._conexion.execute("ALTER TABLE evaluaciones ADD COLUMN modelo TEXT")
+                self._conexion.execute(MODELO_DESDE_TRAZA)
 
     def _ejecutar(self, sql: str, parametros: Any = ()) -> sqlite3.Cursor:
         with self._lock, self._conexion:
@@ -389,8 +420,8 @@ class Repositorio:
         with self._lock, self._conexion:
             cursor = self._conexion.execute(
                 "INSERT INTO evaluaciones (solicitud_id, creada_en, version_reglas, veredicto, motivos, puntos, pd, "
-                "rating, horizonte_meses, oferta, traza, fuentes_no_consultadas, denominacion) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "rating, horizonte_meses, modelo, oferta, traza, fuentes_no_consultadas, denominacion) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     solicitud_id,
                     (ahora or datetime.now()).isoformat(),
@@ -401,6 +432,7 @@ class Repositorio:
                     evaluacion.pd,
                     evaluacion.rating,
                     evaluacion.horizonte_meses,
+                    evaluacion.modelo,
                     _json(asdict(evaluacion.oferta)) if evaluacion.oferta else None,
                     _json([asdict(paso) for paso in evaluacion.traza]),
                     _json(list(evaluacion.fuentes_no_consultadas)),
@@ -452,6 +484,7 @@ class Repositorio:
             rating=fila["rating"],
             oferta=Oferta(**oferta) if oferta else None,
             horizonte_meses=fila["horizonte_meses"],
+            modelo=fila["modelo"],
         )
         return EvaluacionGuardada(
             id=fila["id"],
@@ -473,7 +506,7 @@ class Repositorio:
         y aprobadas por el analista. En una sola consulta, porque el monitoreo las lee todas."""
         filas = self._ejecutar(
             """
-            SELECT s.id, s.segmento, e.creada_en, e.version_reglas, e.rating, e.pd, e.horizonte_meses
+            SELECT s.id, s.segmento, e.creada_en, e.version_reglas, e.rating, e.pd, e.horizonte_meses, e.modelo
             FROM solicitudes s
             JOIN evaluaciones e ON e.id = (SELECT MAX(id) FROM evaluaciones WHERE solicitud_id = s.id)
             WHERE e.oferta IS NOT NULL AND e.oferta != 'null' AND e.pd IS NOT NULL AND e.rating IS NOT NULL
@@ -492,7 +525,28 @@ class Repositorio:
                 f["rating"],
                 f["pd"],
                 f["horizonte_meses"] or HORIZONTE_MESES,
+                f["modelo"],
             )
+            for f in filas
+        ]
+
+    def decisiones_por_modelo(self) -> list[DecisionesModelo]:
+        """El veredicto del motor en la última evaluación de cada solicitud, por el modelo que decidió.
+        Solo las que llegaron al modelo: las que un killer cortó antes no son de ninguno."""
+        filas = self._ejecutar(
+            """
+            SELECT e.modelo, count(*) AS evaluadas,
+                   sum(e.veredicto = 'APROBADO') AS aprobadas,
+                   sum(e.veredicto = 'DERIVAR') AS derivadas,
+                   sum(e.veredicto = 'RECHAZADO') AS rechazadas
+            FROM solicitudes s
+            JOIN evaluaciones e ON e.id = (SELECT MAX(id) FROM evaluaciones WHERE solicitud_id = s.id)
+            WHERE e.modelo IS NOT NULL
+            GROUP BY e.modelo ORDER BY e.modelo
+            """
+        ).fetchall()
+        return [
+            DecisionesModelo(f["modelo"], f["evaluadas"], f["aprobadas"], f["derivadas"], f["rechazadas"])
             for f in filas
         ]
 

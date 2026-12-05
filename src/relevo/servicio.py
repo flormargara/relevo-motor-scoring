@@ -232,7 +232,11 @@ class Servicio:
         """PD esperada contra default observado. Lanza ``CarteraInvalida`` si no hay cartera o no se puede leer."""
         if self.cartera is None:
             raise CarteraInvalida("no hay cartera configurada")
-        return monitoreo.calcular(self.repositorio.otorgadas(), self.cartera.registros())
+        return monitoreo.calcular(
+            self.repositorio.otorgadas(),
+            self.cartera.registros(),
+            decisiones=self.repositorio.decisiones_por_modelo(),
+        )
 
     # --- Chat with your data (chat_datos.DatosDelChat) ----------------------
 

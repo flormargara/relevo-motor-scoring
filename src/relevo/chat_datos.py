@@ -25,7 +25,7 @@ from typing import Any, Protocol
 from relevo.cartera import CarteraInvalida
 from relevo.clientes_claude import ClienteClaude
 from relevo.dominio import Veredicto
-from relevo.monitoreo import Grupo, Informe
+from relevo.monitoreo import Grupo, Informe, ResumenModelo
 from relevo.reglas import ReglasInvalidas
 from relevo.repositorio import EvaluacionGuardada
 from relevo.simulador import CambioInvalido, Simulacion
@@ -88,8 +88,9 @@ PROMPT_PLAN = """\
 Análisis disponibles (elegí uno):
 
 - "monitoreo": cómo se comporta la cartera otorgada contra la PD del scorecard: default \
-esperado contra observado (O/E) por rating, cohorte de desembolso, segmento y versión de \
-reglas; mora temprana; alertas; embudo otorgadas → convertidas → desembolsadas.
+esperado contra observado (O/E) por rating, cohorte de desembolso, segmento, versión de \
+reglas y modelo que decidió (con un split, compara los modelos: aprobación, calibración de la PD y \
+default en una ventana común); mora temprana; alertas; embudo otorgadas → convertidas → desembolsadas.
   {{"analisis": "monitoreo"}}
 
 - "evaluaciones": qué decidió el motor: solicitudes por veredicto, segmento y rating, motivos \
@@ -245,6 +246,11 @@ horizonte. pd_12m_promedio está llevada a 12 meses para comparar modelos. O/E m
 que el modelo subestima el riesgo, y es señal solo si el piso del \
 intervalo supera 1. La mora temprana (30+ días en 3 meses) anticipa el deterioro de las \
 cohortes nuevas.
+- Monitoreo por modelo: con un split, cada solicitante cae al azar en un modelo, así que se \
+pueden comparar. calibracion_de_la_pd dice si la PD de cada uno está calibrada (O/E a su \
+horizonte). default_ventana_comun mide a todos en la misma ventana y compara cada modelo junto \
+con su política (cada uno aprueba con sus reglas), no solo cómo ordena. Si los intervalos se \
+superponen, decí que todavía no alcanza para elegir uno; no declares un ganador.
 - Simulación: el motor se volvió a correr sobre los datos ya consultados, sin consultar \
 fuentes. Las solicitudes "no evaluables" necesitaban una fuente que no se consultó en su \
 momento y quedaron fuera de la comparación: mencionalas si son muchas. De "los que salen" hay \
@@ -335,6 +341,25 @@ def _grupo(g: Grupo) -> dict[str, Any]:
     }
 
 
+def _modelo(m: ResumenModelo) -> dict[str, Any]:
+    return {
+        "modelo": m.clave,
+        "llegaron_al_modelo": m.evaluadas,
+        "aprobadas": m.aprobadas,
+        "derivadas": m.derivadas,
+        "rechazadas": m.rechazadas,
+        "tasa_aprobacion": round(m.tasa_aprobacion, 4) if m.tasa_aprobacion is not None else None,
+        "calibracion_de_la_pd": _grupo(m.calibracion),
+        "default_ventana_comun": {
+            "meses": m.meses_comparables,
+            "creditos_con_la_ventana_completa": m.maduros,
+            "defaults": m.defaults,
+            "tasa": round(m.tasa_default, 4) if m.tasa_default is not None else None,
+            "ic95": [round(x, 4) for x in m.ic_default] if m.ic_default else None,
+        },
+    }
+
+
 def _informe(informe: Informe) -> dict[str, Any]:
     return {
         "corte_de_la_cartera": informe.corte.isoformat() if informe.corte else None,
@@ -344,6 +369,7 @@ def _informe(informe: Informe) -> dict[str, Any]:
         "por_cohorte_de_desembolso": [_grupo(g) for g in informe.por_cohorte],
         "por_segmento": [_grupo(g) for g in informe.por_segmento],
         "por_version_de_reglas": [_grupo(g) for g in informe.por_version],
+        "por_modelo": [_modelo(m) for m in informe.por_modelo],
         "por_rating_y_cohorte": {r: [_grupo(g) for g in gs] for r, gs in informe.por_rating_cohorte.items()},
         "alertas": [asdict(a) for a in informe.alertas],
     }

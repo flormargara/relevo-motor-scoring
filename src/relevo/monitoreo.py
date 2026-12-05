@@ -19,6 +19,13 @@ entran: todavía no pueden llegar a 90 días de mora.
 **Mora temprana.** Créditos con 30+ días de mora en los primeros 3 meses, por cohorte de
 desembolso. Anticipa el deterioro de las cohortes nuevas, que todavía no maduraron.
 
+**Por modelo.** Con un split (ADR 0010), cada solicitante cae al azar en un modelo, así que los
+modelos se pueden comparar entre sí. Por cada uno: qué decidió con las solicitudes que llegaron a
+él, el O/E de los créditos que otorgó (si su PD está calibrada) y la tasa de default en una ventana
+común, la del horizonte más corto entre los modelos, para que un modelo a 6 meses y otro a 12 se
+midan igual. La tasa de default compara cada modelo junto con su política, no solo cómo ordena el
+riesgo: cada uno aprueba con sus propias reglas.
+
 No guarda nada: la cartera es de la entidad y se lee en cada consulta.
 """
 
@@ -31,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from relevo.cartera import DIAS_DEFAULT, RegistroCartera, pd_a_horizonte
-from relevo.repositorio import Otorgada
+from relevo.repositorio import DecisionesModelo, Otorgada
 
 MESES_MINIMOS = 3  # antes no se puede llegar a 90 días de mora
 MESES_MORA_TEMPRANA = 3
@@ -78,6 +85,34 @@ class Grupo:
 
 
 @dataclass(frozen=True)
+class ResumenModelo:
+    """Un modelo de los que deciden: sus decisiones, la calibración de su PD y su default comparable."""
+
+    clave: str
+    evaluadas: int  # solicitudes que llegaron al modelo (última evaluación de cada una)
+    aprobadas: int
+    derivadas: int
+    rechazadas: int
+    calibracion: Grupo  # O/E de los créditos que otorgó, a su propio horizonte
+    meses_comparables: int  # la ventana común a todos los modelos
+    maduros: int  # créditos con la ventana común completa
+    defaults: int  # de esos, los que llegaron a 90+ días de mora dentro de la ventana
+    ic_default: tuple[float, float] | None
+
+    @property
+    def tasa_aprobacion(self) -> float | None:
+        return self.aprobadas / self.evaluadas if self.evaluadas else None
+
+    @property
+    def tasa_derivacion(self) -> float | None:
+        return self.derivadas / self.evaluadas if self.evaluadas else None
+
+    @property
+    def tasa_default(self) -> float | None:
+        return self.defaults / self.maduros if self.maduros else None
+
+
+@dataclass(frozen=True)
 class Embudo:
     otorgadas: int
     informadas: int  # de las que la entidad informó algo
@@ -102,6 +137,7 @@ class Informe:
     por_version: list[Grupo]
     por_rating_cohorte: dict[str, list[Grupo]]  # rating -> sus cohortes
     alertas: list[Alerta] = field(default_factory=list)
+    por_modelo: list[ResumenModelo] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -135,8 +171,14 @@ class _Credito:
         return self.registro.desembolso.fecha.strftime("%Y-%m")
 
 
+SIN_MODELO = "sin registrar"  # créditos de evaluaciones que no guardaron el modelo que decidió
+
+
 def calcular(
-    otorgadas: Iterable[Otorgada], registros: Iterable[RegistroCartera], umbrales: Umbrales = UMBRALES
+    otorgadas: Iterable[Otorgada],
+    registros: Iterable[RegistroCartera],
+    umbrales: Umbrales = UMBRALES,
+    decisiones: Iterable[DecisionesModelo] = (),
 ) -> Informe:
     otorgadas = {o.solicitud_id: o for o in otorgadas}
     registros = [r for r in registros if r.solicitud_id in otorgadas]
@@ -165,6 +207,7 @@ def calcular(
     }
     por_rating = cortar(lambda c: c.otorgada.rating)
     por_cohorte = cortar(lambda c: c.cohorte)
+    por_modelo = _por_modelo(desembolsados, decisiones, umbrales)
     return Informe(
         corte=corte,
         embudo=embudo,
@@ -174,8 +217,56 @@ def calcular(
         por_segmento=cortar(lambda c: c.otorgada.segmento),
         por_version=cortar(lambda c: c.otorgada.version_reglas),
         por_rating_cohorte=por_rating_cohorte,
-        alertas=_alertas(por_rating, por_rating_cohorte, umbrales),
+        alertas=sorted(
+            _alertas_por_modelo(por_modelo) + _alertas(por_rating, por_rating_cohorte, umbrales),
+            key=lambda a: a.nivel != "rojo",
+        ),
+        por_modelo=por_modelo,
     )
+
+
+def _por_modelo(
+    desembolsados: list[_Credito], decisiones: Iterable[DecisionesModelo], umbrales: Umbrales
+) -> list[ResumenModelo]:
+    por_clave = {d.modelo: d for d in decisiones}
+    creditos: dict[str, list[_Credito]] = defaultdict(list)
+    for c in desembolsados:
+        creditos[c.otorgada.modelo or SIN_MODELO].append(c)
+    ventana = min((c.horizonte for c in desembolsados), default=0)
+    resumenes = []
+    for clave in sorted(set(por_clave) | set(creditos)):
+        d = por_clave.get(clave)
+        maduros = [c for c in creditos[clave] if c.registro.meses_observados() >= ventana > 0]
+        defaults = sum(c.registro.en_default(ventana, DIAS_DEFAULT) for c in maduros)
+        resumenes.append(
+            ResumenModelo(
+                clave=clave,
+                evaluadas=d.evaluadas if d else 0,
+                aprobadas=d.aprobadas if d else 0,
+                derivadas=d.derivadas if d else 0,
+                rechazadas=d.rechazadas if d else 0,
+                calibracion=_grupo(clave, creditos[clave], umbrales),
+                meses_comparables=ventana,
+                maduros=len(maduros),
+                defaults=defaults,
+                ic_default=intervalo_wilson(defaults, len(maduros)) if maduros else None,
+            )
+        )
+    return resumenes
+
+
+def _alertas_por_modelo(por_modelo: list[ResumenModelo]) -> list[Alerta]:
+    if len(por_modelo) < 2:  # con un solo modelo, el O/E total ya lo dice
+        return []
+    return [
+        Alerta(
+            g.estado,
+            f"Modelo {m.clave}: {g.observados} defaults observados contra {_d(g.esperados, 1)} esperados "
+            f"(O/E {_d(g.ratio)}, IC 95% {_d(g.ic[0])}–{_d(g.ic[1])}). Su PD subestima el riesgo.",
+        )
+        for m in por_modelo
+        if (g := m.calibracion).estado in ("amarillo", "rojo") and g.ic
+    ]
 
 
 def _grupo(clave: str, creditos: list[_Credito], umbrales: Umbrales) -> Grupo:
@@ -222,6 +313,14 @@ def intervalo_poisson(observados: int, esperados: float, z: float = Z) -> tuple[
     o = observados + 1
     alto = o * (1 - 1 / (9 * o) + z / (3 * math.sqrt(o))) ** 3
     return bajo / esperados, alto / esperados
+
+
+def intervalo_wilson(casos: int, total: int, z: float = Z) -> tuple[float, float]:
+    """Intervalo de Wilson para una proporción: se porta bien con pocos casos y tasas cerca de 0."""
+    p = casos / total
+    centro = (p + z**2 / (2 * total)) / (1 + z**2 / total)
+    margen = z * math.sqrt(p * (1 - p) / total + z**2 / (4 * total**2)) / (1 + z**2 / total)
+    return max(0.0, centro - margen), min(1.0, centro + margen)
 
 
 def _alertas(por_rating: list[Grupo], por_rating_cohorte: dict[str, list[Grupo]], umbrales: Umbrales) -> list[Alerta]:
