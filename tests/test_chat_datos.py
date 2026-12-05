@@ -49,6 +49,15 @@ class DatosFalsos:
             '{"analisis": "simulacion", "flujo": "pyme", "cambios": [{"op": "quitar_regla"}]}',
             Plan("simulacion", flujo="pyme", origen="cambios", cambios=({"op": "quitar_regla"},)),
         ),
+        (
+            '{"analisis": "curva", "flujo": "pyme", "puntos": [{"etiqueta": "vigente"}, '
+            '{"etiqueta": "D", "cambios": [{"op": "poner"}]}]}',
+            Plan(
+                "curva",
+                flujo="pyme",
+                puntos=({"etiqueta": "vigente"}, {"etiqueta": "D", "cambios": [{"op": "poner"}]}),
+            ),
+        ),
     ],
 )
 def test_leer_plan(texto, plan):
@@ -63,6 +72,8 @@ def test_leer_plan(texto, plan):
         ('{"analisis": "simulacion", "flujo": "empresas"}', "no hay un flujo 'empresas'"),
         ('{"analisis": "simulacion", "flujo": "pyme", "origen": "internet"}', "no pueden salir de 'internet'"),
         ('{"analisis": "simulacion", "flujo": "pyme", "cambios": "rechazar D"}', "lista de operaciones"),
+        ('{"analisis": "curva", "flujo": "pyme", "puntos": [{"cambios": []}]}', "entre 2 y 8 puntos"),
+        ('{"analisis": "curva", "flujo": "pyme", "puntos": [{"cambios": "D"}, {}]}', "lista de cambios"),
     ],
 )
 def test_planes_que_no_se_pueden_leer(texto, motivo):

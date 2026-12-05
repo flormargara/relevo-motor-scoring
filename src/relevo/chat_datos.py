@@ -28,9 +28,9 @@ from relevo.dominio import Veredicto
 from relevo.monitoreo import Grupo, Informe, ResumenModelo, clave_rating, conteo_por_rating
 from relevo.reglas import ReglasInvalidas
 from relevo.repositorio import EvaluacionGuardada
-from relevo.simulador import CambioInvalido, Simulacion
+from relevo.simulador import MAXIMO_PUNTOS, CambioInvalido, Curva, Simulacion
 
-ANALISIS = ("monitoreo", "simulacion", "evaluaciones", "ninguno")
+ANALISIS = ("monitoreo", "simulacion", "curva", "evaluaciones", "ninguno")
 ORIGENES = ("cambios", "borrador", "version")
 
 
@@ -43,6 +43,8 @@ class DatosDelChat(Protocol):
 
     def simular(self, flujo: str, origen: str, operaciones: Sequence[Mapping], version: int | None) -> Simulacion: ...
 
+    def curva(self, flujo: str, comunes: Sequence[Mapping], puntos: Sequence[Mapping]) -> Curva: ...
+
     def evaluaciones(self) -> list[EvaluacionGuardada]: ...
 
     def contexto_reglas(self, flujo: str) -> str: ...  # reglas vigentes y catálogo de variables
@@ -50,11 +52,12 @@ class DatosDelChat(Protocol):
 
 @dataclass(frozen=True)
 class Plan:
-    analisis: str  # monitoreo | simulacion | evaluaciones | ninguno
+    analisis: str  # monitoreo | simulacion | curva | evaluaciones | ninguno
     flujo: str | None = None
     origen: str | None = None  # simulación: de dónde salen las reglas candidatas (cambios, borrador, version)
     version: int | None = None
-    cambios: tuple[dict[str, Any], ...] = ()
+    cambios: tuple[dict[str, Any], ...] = ()  # en la curva, los comunes a todos los puntos
+    puntos: tuple[dict[str, Any], ...] = ()  # curva: {"etiqueta": ..., "cambios": [...]}
     motivo: str | None = None  # por qué no hay análisis
 
     def a_dict(self) -> dict[str, Any]:
@@ -72,7 +75,7 @@ class Turno:
 class Respuesta:
     texto: str
     plan: Plan
-    resultado: Informe | Simulacion | dict[str, Any] | None = None
+    resultado: Informe | Simulacion | Curva | dict[str, Any] | None = None
     error: str | None = None
     datos: dict[str, Any] = field(default_factory=dict)  # lo que vio el agente
 
@@ -120,6 +123,16 @@ demás quedan en sombra; si tenía política propia (politica_por_modelo), pasa 
 + - * / y listas de constantes. Si el analista pide algo sobre lo que ya simuló ("y si además…"), \
 partí de los cambios del pedido anterior y sumá los nuevos.
 
+- "curva": aprobación contra riesgo para varios valores de un parámetro (un corte de rating, un \
+monto, un umbral de una regla), para elegir dónde cortar. Cada punto es una candidata, con los \
+mismos tipos de operaciones; "cambios" (opcional) se aplica a todos los puntos. Entre 2 y {maximo} \
+puntos, ordenados de la política más permisiva a la más estricta; incluí la vigente como un punto \
+sin cambios. Usala cuando el analista pide varios valores o "dónde conviene cortar"; para un solo \
+cambio, "simulacion".
+  {{"analisis": "curva", "flujo": "pyme", "cambios": [], "puntos": [{{"etiqueta": "rechaza desde F", \
+"cambios": [{{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": ["F", "G", "H", "I"]}}]}}, \
+{{"etiqueta": "vigente", "cambios": []}}, ...]}}
+
 - "ninguno": la pregunta no necesita datos (un saludo, una aclaración sobre la respuesta \
 anterior) o no entra en ningún análisis. {{"analisis": "ninguno", "motivo": "..."}}
 
@@ -147,6 +160,7 @@ def planificar(
     prompt = PROMPT_PLAN.format(
         flujos=", ".join(f"{id} ({nombre})" for id, nombre in flujos.items()),
         reglas="\n\n".join(datos.contexto_reglas(f) for f in flujos),
+        maximo=MAXIMO_PUNTOS,
         historial=_historial(historial, con_plan=True),
         pregunta=pregunta,
         error=f"\nEl pedido anterior falló: {error}. Corregilo.\n" if error else "",
@@ -164,7 +178,7 @@ def leer_plan(texto: str, flujos: Mapping[str, str]) -> Plan:
     if not isinstance(datos, dict) or datos.get("analisis") not in ANALISIS:
         return Plan("ninguno", motivo="no pude interpretar la pregunta como un análisis")
     analisis = datos["analisis"]
-    if analisis != "simulacion":
+    if analisis not in ("simulacion", "curva"):
         return Plan(analisis, motivo=str(datos["motivo"]) if datos.get("motivo") else None)
     flujo, origen = datos.get("flujo"), datos.get("origen") or "cambios"
     if flujo not in flujos:
@@ -172,8 +186,17 @@ def leer_plan(texto: str, flujos: Mapping[str, str]) -> Plan:
     if origen not in ORIGENES:
         return Plan("ninguno", motivo=f"las reglas candidatas no pueden salir de {origen!r}")
     cambios = datos.get("cambios") or []
-    if not isinstance(cambios, list) or not all(isinstance(c, dict) for c in cambios):
+    if not _operaciones(cambios):
         return Plan("ninguno", motivo="los cambios tienen que ser una lista de operaciones")
+    if analisis == "curva":
+        puntos = datos.get("puntos")
+        if not isinstance(puntos, list) or not all(
+            isinstance(p, dict) and _operaciones(p.get("cambios") or []) for p in puntos
+        ):
+            return Plan("ninguno", motivo="los puntos de la curva tienen que tener una lista de cambios")
+        if not 2 <= len(puntos) <= MAXIMO_PUNTOS:
+            return Plan("ninguno", motivo=f"la curva lleva entre 2 y {MAXIMO_PUNTOS} puntos, no {len(puntos)}")
+        return Plan("curva", flujo=flujo, cambios=tuple(cambios), puntos=tuple(puntos))
     version = datos.get("version")
     return Plan(
         "simulacion",
@@ -184,6 +207,10 @@ def leer_plan(texto: str, flujos: Mapping[str, str]) -> Plan:
     )
 
 
+def _operaciones(cambios: Any) -> bool:
+    return isinstance(cambios, list) and all(isinstance(c, dict) for c in cambios)
+
+
 # --- 2. ejecutar ---------------------------------------------------------------
 
 
@@ -191,7 +218,7 @@ class SinCambios(ValueError):
     pass
 
 
-def ejecutar(plan: Plan, datos: DatosDelChat) -> Informe | Simulacion | dict[str, Any] | None:
+def ejecutar(plan: Plan, datos: DatosDelChat) -> Informe | Simulacion | Curva | dict[str, Any] | None:
     """Corre el análisis. Lanza ``CambioInvalido``, ``ReglasInvalidas`` o ``CarteraInvalida``."""
     match plan.analisis:
         case "monitoreo":
@@ -203,6 +230,9 @@ def ejecutar(plan: Plan, datos: DatosDelChat) -> Informe | Simulacion | dict[str
             if plan.origen == "cambios" and not plan.cambios:
                 raise SinCambios("no hay cambios para simular")
             return datos.simular(plan.flujo, plan.origen, plan.cambios, plan.version)
+        case "curva":
+            assert plan.flujo is not None
+            return datos.curva(plan.flujo, plan.cambios, plan.puntos)
     return None
 
 
@@ -270,6 +300,11 @@ significativo (IC 95 % sin el 1); si no, el factor es 1 y la PD queda como está
 simulación son acumulativos: si al sumar un cambio el \
 resultado es igual al de la simulación anterior, ese cambio no afecta a ninguna solicitud de \
 la base; decilo así.
+- Curva: cada punto es una candidata sobre las mismas solicitudes. Describí el intercambio entre \
+aprobación y PD corregida de lo aprobado, y dónde cambia la pendiente (cuánta aprobación se gana o \
+se pierde por cada punto de PD). No elijas el corte: eso lo decide el analista. De las que salen en \
+cada punto hay default real si tuvieron crédito (salen_con_credito_real); las que entran nunca lo \
+tuvieron. Si dos puntos dan lo mismo, el cambio entre ellos no afecta a ninguna solicitud de la base.
 - Escribí en español rioplatense, claro y concreto, en texto plano (sin markdown), en pocas \
 frases o viñetas con "- "."""
 
@@ -326,12 +361,14 @@ def responder(pregunta: str, historial: Sequence[Turno], datos: DatosDelChat, cl
     return Respuesta(texto, plan, resultado, error, contexto or {})
 
 
-def a_datos(resultado: Informe | Simulacion | dict[str, Any]) -> dict[str, Any]:
+def a_datos(resultado: Informe | Simulacion | Curva | dict[str, Any]) -> dict[str, Any]:
     """El resultado como JSON para el agente, con los cocientes ya calculados y redondeados."""
     if isinstance(resultado, Informe):
         return _informe(resultado)
     if isinstance(resultado, Simulacion):
         return _simulacion(resultado)
+    if isinstance(resultado, Curva):
+        return _curva(resultado)
     return resultado
 
 
@@ -421,6 +458,43 @@ def _simulacion(s: Simulacion) -> dict[str, Any]:
         "no_evaluables_por_fuente_no_consultada": s.no_evaluables,
         "factores_de_correccion_o_sobre_e": redondear(s.factores),
     }
+
+
+def _curva(curva: Curva) -> dict[str, Any]:
+    def punto(etiqueta: str, simulacion: Simulacion | None, libro) -> dict[str, Any]:
+        datos = {
+            "etiqueta": etiqueta,
+            "aprobadas": libro.aprobadas,
+            "tasa_aprobacion": _redondo(libro.tasa_aprobacion),
+            "monto": round(libro.monto),
+            "pd_promedio": _redondo(libro.pd_promedio),
+            "pd_corregida_promedio": _redondo(libro.pd_corregida_promedio),
+            "defaults_esperados": round(libro.aprobadas * libro.pd_corregida_promedio, 1)
+            if libro.pd_corregida_promedio is not None
+            else None,
+            "aprobadas_por_rating": libro.aprobadas_por_rating,
+        }
+        if simulacion is not None:
+            datos["cambios_respecto_de_la_vigente"] = [asdict(c) for c in simulacion.cambios]
+            datos["salen"] = simulacion.salen.solicitudes
+            datos["salen_con_credito_real"] = (
+                _grupo(simulacion.salen.con_credito) if simulacion.salen.con_credito else None
+            )
+            datos["entran"] = simulacion.entran.solicitudes
+        return datos
+
+    return {
+        "flujo": curva.flujo,
+        "evaluadas": curva.vigente.evaluadas,
+        "vigente": punto(curva.vigente.reglas, None, curva.vigente),
+        "puntos": [punto(p.etiqueta, p.simulacion, p.simulacion.candidata) for p in curva.puntos],
+        "no_evaluables_por_fuente_no_consultada": curva.no_evaluables,
+        "factores_de_correccion_o_sobre_e": {k: round(v, 4) for k, v in curva.puntos[0].simulacion.factores.items()},
+    }
+
+
+def _redondo(valor: float | None) -> float | None:
+    return round(valor, 4) if valor is not None else None
 
 
 def _historial(historial: Sequence[Turno], con_plan: bool) -> str:

@@ -509,8 +509,11 @@ def test_el_chat_responde_con_el_monitoreo(cliente):
     assert http.post("/chat/preguntar", json={"pregunta": " "}).status_code == 400
 
 
+TODOS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "X"]
+
+
 def test_el_chat_simula_y_guarda_el_borrador(cliente):
-    todos = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "X"]
+    todos = TODOS
     cambios = [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": todos}]
     plan = json.dumps({"analisis": "simulacion", "flujo": "pyme", "origen": "cambios", "cambios": cambios})
     http, servicio = cliente(agente=ClaudeFalso(f"Este es el pedido:\n{plan}", "No aprobarías a nadie."))
@@ -530,6 +533,25 @@ def test_el_chat_simula_y_guarda_el_borrador(cliente):
     otra_vez = http.post("/chat/borrador", json=respuesta["borrador"])
     assert otra_vez.status_code == 409 and otra_vez.json()["existe"]
     assert http.post("/chat/borrador", json={**respuesta["borrador"], "reemplazar": True}).status_code == 200
+
+
+def test_el_chat_dibuja_una_curva(cliente):
+    puntos = [
+        {"etiqueta": "desde F", "cambios": [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": TODOS[5:]}]},
+        {"etiqueta": "vigente", "cambios": []},
+        {"etiqueta": "rechaza todo", "cambios": [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": TODOS}]},
+    ]
+    plan = json.dumps({"analisis": "curva", "flujo": "pyme", "puntos": puntos})
+    agente = ClaudeFalso(plan, "Rechazar todo no aprueba a nadie.")
+    http, _ = cliente(agente=agente)
+    alta(http)
+
+    respuesta = http.post("/chat/preguntar", json={"pregunta": "¿Dónde corto?"}).json()
+
+    assert "Curva · PyME · Originación · 3 puntos sobre 1 solicitudes" in respuesta["tabla"]
+    assert "<svg" in respuesta["tabla"] and "rechaza todo" in respuesta["tabla"]
+    assert respuesta["borrador"] is None
+    assert '"etiqueta":"rechazatodo","aprobadas":0' in agente.pedidos[1]["prompt"].replace(" ", "")
 
 
 def test_el_chat_reintenta_un_cambio_invalido(cliente):

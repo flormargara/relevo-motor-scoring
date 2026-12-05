@@ -20,13 +20,17 @@ Compara las dos políticas en:
   crédito, su default real observado.
 - **Los que entran** (no aprobados hoy que la candidata aprueba): no tuvieron crédito, así
   que no hay mora observada; solo la PD estimada, con y sin corrección.
+
+La **curva** corre varias candidatas a la vez (por ejemplo, el mismo corte en varios valores) para
+ver aprobación contra riesgo esperado. Todas se comparan sobre las mismas solicitudes: una que
+alguna candidata no puede evaluar sale de todas.
 """
 
 from __future__ import annotations
 
 import copy
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from relevo.cartera import HORIZONTE_MESES, RegistroCartera, pd_a_horizonte
@@ -108,6 +112,31 @@ class Simulacion:
 
 
 @dataclass(frozen=True)
+class Punto:
+    etiqueta: str
+    simulacion: Simulacion
+
+
+@dataclass(frozen=True)
+class Curva:
+    """Varias candidatas sobre las mismas solicitudes; el vigente es el mismo en todos los puntos."""
+
+    flujo: str
+    puntos: list[Punto]
+
+    @property
+    def vigente(self) -> Libro:
+        return self.puntos[0].simulacion.vigente
+
+    @property
+    def no_evaluables(self) -> dict[str, int]:
+        return self.puntos[0].simulacion.no_evaluables
+
+
+MAXIMO_PUNTOS = 8
+
+
+@dataclass(frozen=True)
 class _Corrida:
     solicitud_id: str
     vigente: Evaluacion
@@ -123,31 +152,74 @@ def simular(
     otorgadas: Iterable[Otorgada],
     registros: Iterable[RegistroCartera],
 ) -> Simulacion:
+    return simular_varias(flujo, casos, vigente, [(candidata, cambios)], otorgadas, registros)[0]
+
+
+def curva(
+    flujo: str,
+    casos: Iterable[EvaluacionGuardada],
+    vigente: Reglas,
+    puntos: Sequence[tuple[str, Reglas, list[Cambio]]],
+    otorgadas: Iterable[Otorgada],
+    registros: Iterable[RegistroCartera],
+) -> Curva:
+    candidatas = [(reglas, cambios) for _, reglas, cambios in puntos]
+    simulaciones = simular_varias(flujo, casos, vigente, candidatas, otorgadas, registros)
+    return Curva(flujo, [Punto(etiqueta, s) for (etiqueta, _, _), s in zip(puntos, simulaciones, strict=True)])
+
+
+def simular_varias(
+    flujo: str,
+    casos: Iterable[EvaluacionGuardada],
+    vigente: Reglas,
+    candidatas: Sequence[tuple[Reglas, list[Cambio]]],
+    otorgadas: Iterable[Otorgada],
+    registros: Iterable[RegistroCartera],
+) -> list[Simulacion]:
+    """Cada candidata contra la vigente, todas sobre las mismas solicitudes: las que todas pueden evaluar."""
     otorgadas = list(otorgadas)
     registros = list(registros)
     factores = factores_de_correccion(calcular(otorgadas, registros).por_rating)
 
     # Una fuente que piden solo los modelos en sombra no deja la solicitud afuera: la sombra no decide,
     # y los snapshots de antes de agregarla no la tienen.
-    deciden = set(replace(vigente, sombra=()).fuentes) | set(replace(candidata, sombra=()).fuentes)
-    corridas: list[_Corrida] = []
+    deciden = set(replace(vigente, sombra=()).fuentes)
+    for reglas, _ in candidatas:
+        deciden |= set(replace(reglas, sombra=()).fuentes)
+    corridas: list[list[_Corrida]] = [[] for _ in candidatas]
     no_evaluables: Counter[str] = Counter()
     for caso in casos:
         evaluacion = caso.evaluacion
         consultor = ConsultorDeSnapshots(evaluacion.snapshots)
         con_vigente = evaluar(evaluacion.solicitud, vigente, consultor)
-        con_candidata = evaluar(evaluacion.solicitud, candidata, consultor)
+        con_candidatas = [evaluar(evaluacion.solicitud, reglas, consultor) for reglas, _ in candidatas]
         faltantes = [f for f in consultor.faltantes if f in deciden]
         if faltantes:
             no_evaluables.update(dict.fromkeys(faltantes, 1))
             continue
-        corridas.append(_Corrida(caso.solicitud_id, con_vigente, con_candidata))
+        for lista, con_candidata in zip(corridas, con_candidatas, strict=True):
+            lista.append(_Corrida(caso.solicitud_id, con_vigente, con_candidata))
+    return [
+        _comparar(flujo, vigente, cambios, lista, dict(no_evaluables.most_common()), factores, otorgadas, registros)
+        for (_, cambios), lista in zip(candidatas, corridas, strict=True)
+    ]
 
-    def libro(reglas: Reglas, cual: str) -> Libro:
+
+def _comparar(
+    flujo: str,
+    vigente: Reglas,
+    cambios: list[Cambio],
+    corridas: list[_Corrida],
+    no_evaluables: dict[str, int],
+    factores: dict[str, float],
+    otorgadas: list[Otorgada],
+    registros: list[RegistroCartera],
+) -> Simulacion:
+    def libro(cual: str) -> Libro:
         evaluaciones = [getattr(c, cual) for c in corridas]
         aprobadas = [e for e in evaluaciones if _aprueba(e)]
         return Libro(
-            reglas=reglas.id if cual == "vigente" else "candidata",
+            reglas=vigente.id if cual == "vigente" else "candidata",
             evaluadas=len(evaluaciones),
             aprobadas=len(aprobadas),
             derivadas=sum(e.veredicto is Veredicto.DERIVAR for e in evaluaciones),
@@ -173,13 +245,13 @@ def simular(
 
     return Simulacion(
         flujo=flujo,
-        vigente=libro(vigente, "vigente"),
-        candidata=libro(candidata, "candidata"),
+        vigente=libro("vigente"),
+        candidata=libro("candidata"),
         cambios=cambios,
         matriz=dict(Counter((c.vigente.veredicto.value, c.candidata.veredicto.value) for c in corridas)),
         salen=movimiento([c for c in corridas if _aprueba(c.vigente) and not _aprueba(c.candidata)], "vigente"),
         entran=movimiento([c for c in corridas if _aprueba(c.candidata) and not _aprueba(c.vigente)], "candidata"),
-        no_evaluables=dict(no_evaluables.most_common()),
+        no_evaluables=no_evaluables,
         factores=factores,
     )
 
