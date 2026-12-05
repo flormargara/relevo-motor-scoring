@@ -265,7 +265,8 @@ scorecard) quedan no evaluables: la comparación es solo sobre las que sí tiene
 que cambian son las de los otros brazos: en el brazo del modelo promovido nada cambia. De "los que salen" hay \
 default real observado si tuvieron crédito. "Los que entran" nunca tuvieron crédito: solo hay \
 PD estimada, y decilo. Las PD de la simulación están llevadas a 12 meses. La PD corregida \
-multiplica la del modelo por el O/E de su rating en el monitoreo. Los cambios de una \
+multiplica la del modelo por el O/E de su rating en el monitoreo, solo si ese O/E es \
+significativo (IC 95 % sin el 1); si no, el factor es 1 y la PD queda como está. Los cambios de una \
 simulación son acumulativos: si al sumar un cambio el \
 resultado es igual al de la simulación anterior, ese cambio no afecta a ninguna solicitud de \
 la base; decilo así.

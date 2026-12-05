@@ -11,8 +11,9 @@ Compara las dos políticas en:
 
 - **Volumen**: aprobadas, derivadas, rechazadas, tasa de aprobación y monto ofrecido.
 - **Riesgo esperado a 12 meses** de lo aprobado, con la PD del modelo que decide y con la PD
-  corregida por el O/E que el monitoreo mide en cada rating (el modelo puede estar
-  descalibrado). Es una estimación: vale igual para las dos políticas. Una PD a otro
+  corregida por el O/E que el monitoreo mide en cada rating de cada modelo (el modelo puede
+  estar descalibrado). Solo se corrige con un O/E significativo (IC 95 % sin el 1); si no, la
+  PD queda como está. Es una estimación: vale igual para las dos políticas. Una PD a otro
   horizonte (el modelo de la Central es a 6 meses) se lleva a 12 con hazard constante, para
   que las dos políticas se comparen en la misma escala.
 - **Los que salen** (aprobados hoy que la candidata no aprueba): de los que tuvieron
@@ -32,7 +33,7 @@ from relevo.cartera import HORIZONTE_MESES, RegistroCartera, pd_a_horizonte
 from relevo.consultor import NoDisponible, ResultadoFuente, Snapshot
 from relevo.diff_reglas import Cambio
 from relevo.dominio import Evaluacion, Veredicto
-from relevo.monitoreo import Grupo, calcular, clave_rating, conteo_por_rating
+from relevo.monitoreo import Grupo, calcular, clave_rating, conteo_por_rating, intervalo_poisson
 from relevo.motor import evaluar
 from relevo.reglas import Reglas
 from relevo.repositorio import EvaluacionGuardada, Otorgada
@@ -103,7 +104,7 @@ class Simulacion:
     salen: Movimiento
     entran: Movimiento
     no_evaluables: dict[str, int]  # fuente no consultada -> solicitudes
-    factores: dict[str, float]  # O/E por modelo y rating con que se corrige la PD
+    factores: dict[str, float]  # O/E por modelo y rating con que se corrige la PD (1 si no es significativo)
 
 
 @dataclass(frozen=True)
@@ -184,14 +185,21 @@ def simular(
 
 
 def factores_de_correccion(por_rating: Iterable[Grupo]) -> dict[str, float]:
-    """El O/E de cada rating de cada modelo con datos suficientes (la A de un modelo no es la de otro);
-    para el resto, el de toda la cartera con datos."""
+    """El O/E de cada rating de cada modelo (la A de un modelo no es la de otro), solo si es significativo:
+    con datos suficientes y un IC 95 % que no incluye 1. Si no, 1 (la PD queda como está): un rating con
+    0 defaults en pocos esperados da O/E 0, y no por eso su PD es 0. Para los ratings sin datos, el O/E
+    de toda la cartera con datos, con la misma condición."""
     con_datos = [g for g in por_rating if g.estado != "pocos-datos" and g.ratio is not None]
-    factores = {clave_rating(g.modelo, g.clave): g.ratio for g in con_datos}
+    factores = {clave_rating(g.modelo, g.clave): g.ratio if _significativo(g.ic) else 1.0 for g in con_datos}
     esperados = sum(g.esperados for g in con_datos)
-    if esperados:
-        factores["*"] = sum(g.observados for g in con_datos) / esperados
+    observados = sum(g.observados for g in con_datos)
+    if esperados and _significativo(intervalo_poisson(observados, esperados)):
+        factores["*"] = observados / esperados
     return factores
+
+
+def _significativo(ic: tuple[float, float] | None) -> bool:
+    return ic is not None and (ic[0] > 1 or ic[1] < 1)
 
 
 def _aprueba(evaluacion: Evaluacion) -> bool:
