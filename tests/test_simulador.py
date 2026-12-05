@@ -14,7 +14,7 @@ from relevo.monitoreo import calcular
 from relevo.motor import evaluar
 from relevo.reglas import DIRECTORIO_REGLAS, ReglasInvalidas
 from relevo.repositorio import EvaluacionGuardada, Repositorio
-from relevo.simulador import CambioInvalido, aplicar_cambios, factores_de_correccion, simular
+from relevo.simulador import CambioInvalido, aplicar_cambios, curva, factores_de_correccion, simular
 from relevo.versiones_reglas import VersionesReglas
 
 
@@ -345,3 +345,42 @@ def test_las_aprobadas_por_rating_van_por_modelo(versiones):
         f"pyme.v2.json · {rating_control}": 1,
     }
     assert set(simulacion.candidata.aprobadas_por_rating) == {"C"}  # un solo modelo: la letra sola
+
+
+# --- curva ---------------------------------------------------------------------------------
+
+TODOS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "X"]
+
+
+def _curva(versiones, casos, puntos):
+    candidatas = [
+        (etiqueta, *versiones.candidata("pyme", aplicar_cambios(versiones.contenido("pyme"), operaciones)))
+        for etiqueta, operaciones in puntos
+    ]
+    return curva("pyme", casos, versiones.reglas("pyme"), candidatas, (), ())
+
+
+def test_la_curva_corre_cada_punto_contra_la_vigente(versiones):
+    casos = [_caso(versiones, "a"), _caso(versiones, "b"), _caso(versiones, "c", propios={"lista_negra": True})]
+    rechaza_todo = [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": TODOS}]
+
+    resultado = _curva(versiones, casos, [("vigente", []), ("rechaza todo", rechaza_todo)])
+
+    vigente, todo = resultado.puntos
+    assert resultado.vigente.aprobadas == 2 and resultado.vigente.evaluadas == 3
+    assert vigente.etiqueta == "vigente" and vigente.simulacion.cambios == []
+    assert vigente.simulacion.candidata.aprobadas == 2
+    assert todo.simulacion.candidata.aprobadas == 0 and todo.simulacion.salen.solicitudes == 2
+
+
+def test_los_puntos_de_la_curva_se_comparan_sobre_las_mismas_solicitudes(versiones):
+    """Promover el scorecard necesita bureau, que el brazo de la Central no tiene: esa solicitud sale
+    de todos los puntos, no solo del que la necesita."""
+    central = _caso_de(versiones, "cendeu-pyme@1.0.0", "a", sin=("bureau",))
+    control = _caso_de(versiones, "pyme.v2.json", "b")
+    promover = [{"op": "promover_modelo", "modelo": "pyme.v2.json"}]
+
+    resultado = _curva(versiones, [central, control], [("vigente", []), ("scorecard", promover)])
+
+    assert resultado.no_evaluables == {"bureau": 1}
+    assert [p.simulacion.candidata.evaluadas for p in resultado.puntos] == [1, 1]

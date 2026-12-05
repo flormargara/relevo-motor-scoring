@@ -25,7 +25,7 @@ import httpx
 import yaml
 
 from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador, topes_monotributo
-from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera
+from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera, RegistroCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
 from relevo.consultor_real import ConfigFuente, ConsultorReal, adapters_por_defecto, cargar_config_fuentes
@@ -277,10 +277,6 @@ class Servicio:
         )
         if not cambios:
             raise chat_datos.SinCambios("las reglas candidatas son iguales a las vigentes")
-        try:
-            registros = self.cartera.registros() if self.cartera else []
-        except CarteraInvalida:
-            registros = []  # sin cartera se simula igual, sin default observado
         return simulador.simular(
             flujo,
             self.repositorio.ultimas_evaluaciones(flujos()[flujo].segmento),
@@ -288,8 +284,39 @@ class Servicio:
             candidata,
             cambios,
             self.repositorio.otorgadas(),
-            registros,
+            self._registros(),
         )
+
+    def curva(self, flujo: str, comunes: Sequence[Mapping], puntos: Sequence[Mapping]) -> simulador.Curva:
+        """Varias candidatas (los cambios comunes más los de cada punto) sobre las mismas solicitudes.
+        Un punto sin cambios es la vigente."""
+        if flujo not in flujos():
+            raise ReglasInvalidas(f"no hay un flujo {flujo!r}")
+        contenido = self.versiones.contenido(flujo)
+        candidatas = []
+        for punto in puntos:
+            etiqueta = str(punto.get("etiqueta") or f"punto {len(candidatas) + 1}")
+            try:
+                reglas, cambios = self.versiones.candidata(
+                    flujo, simulador.aplicar_cambios(contenido, [*comunes, *(punto.get("cambios") or [])])
+                )
+            except (simulador.CambioInvalido, ReglasInvalidas) as error:
+                raise type(error)(f"{etiqueta}: {error}") from error
+            candidatas.append((etiqueta, reglas, cambios))
+        return simulador.curva(
+            flujo,
+            self.repositorio.ultimas_evaluaciones(flujos()[flujo].segmento),
+            self.versiones.reglas(flujo),
+            candidatas,
+            self.repositorio.otorgadas(),
+            self._registros(),
+        )
+
+    def _registros(self) -> list[RegistroCartera]:
+        try:
+            return self.cartera.registros() if self.cartera else []
+        except CarteraInvalida:
+            return []  # sin cartera se simula igual, sin default observado
 
     def guardar_borrador_simulado(self, flujo: str, operaciones: Sequence[Mapping], reemplazar: bool = False) -> None:
         """Guarda como borrador del editor las reglas vigentes con los cambios simulados. No publica."""

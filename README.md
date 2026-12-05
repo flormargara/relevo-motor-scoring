@@ -185,7 +185,7 @@ Sirve `pyme-prueba` (versiones 1 y 2) y `monotributista-prueba`, con los descrip
 
 La pestaña **Chat with your data** contesta preguntas sobre las evaluaciones, la cartera y las políticas (`relevo/chat_datos.py`). El agente nunca hace cuentas. Cada pregunta pasa por tres pasos:
 
-1. **Interpretar.** El agente traduce la pregunta a un pedido de un catálogo cerrado: `monitoreo`, `evaluaciones` o `simulacion`. Si no entra en ninguno, lo dice.
+1. **Interpretar.** El agente traduce la pregunta a un pedido de un catálogo cerrado: `monitoreo`, `evaluaciones`, `simulacion` o `curva`. Si no entra en ninguno, lo dice.
 2. **Ejecutar.** El código valida el pedido y corre el análisis. Si el pedido falla (un cambio que no se puede aplicar, una variable fuera del catálogo), le pide al agente que lo corrija una vez.
 3. **Explicar.** El agente explica el resultado. Las tablas se dibujan desde los datos, no desde su texto.
 
@@ -196,10 +196,11 @@ La pestaña **Chat with your data** contesta preguntas sobre las evaluaciones, l
 - **De dónde salen las candidatas.** Son cambios del agente a una copia de las vigentes (`aplicar_cambios`), el borrador del editor o una versión publicada.
 - **Qué compara.**
   - Aprobación y monto.
-  - PD del scorecard y PD corregida por el O/E de cada rating.
+  - PD del modelo y PD corregida por el O/E de cada rating de cada modelo, solo si es significativo.
   - El default real de los que salen.
   - La PD estimada de los que entran, que nunca tuvieron crédito.
 - **Guardar como borrador.** Lleva los cambios simulados al editor de Backoffice. Publicarlos sigue siendo una acción del analista.
+- **Curva.** Corre varias candidatas a la vez, por ejemplo el corte de rating en varios valores, y muestra aprobación contra PD corregida de lo aprobado, en una tabla y un gráfico. Todos los puntos se comparan sobre las mismas solicitudes: una que algún punto no puede evaluar sale de todos. Hasta 8 puntos.
 
 La conversación no se guarda: vive en la pestaña del navegador.
 
