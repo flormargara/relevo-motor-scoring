@@ -32,7 +32,7 @@ from relevo.cartera import HORIZONTE_MESES, RegistroCartera, pd_a_horizonte
 from relevo.consultor import NoDisponible, ResultadoFuente, Snapshot
 from relevo.diff_reglas import Cambio
 from relevo.dominio import Evaluacion, Veredicto
-from relevo.monitoreo import Grupo, calcular
+from relevo.monitoreo import Grupo, calcular, clave_rating
 from relevo.motor import evaluar
 from relevo.reglas import Reglas
 from relevo.repositorio import EvaluacionGuardada, Otorgada
@@ -97,7 +97,7 @@ class Simulacion:
     salen: Movimiento
     entran: Movimiento
     no_evaluables: dict[str, int]  # fuente no consultada -> solicitudes
-    factores: dict[str, float]  # O/E por rating con que se corrige la PD
+    factores: dict[str, float]  # O/E por modelo y rating con que se corrige la PD
 
 
 @dataclass(frozen=True)
@@ -178,9 +178,10 @@ def simular(
 
 
 def factores_de_correccion(por_rating: Iterable[Grupo]) -> dict[str, float]:
-    """El O/E de cada rating con datos suficientes; para el resto, el de toda la cartera con datos."""
+    """El O/E de cada rating de cada modelo con datos suficientes (la A de un modelo no es la de otro);
+    para el resto, el de toda la cartera con datos."""
     con_datos = [g for g in por_rating if g.estado != "pocos-datos" and g.ratio is not None]
-    factores = {g.clave: g.ratio for g in con_datos}
+    factores = {clave_rating(g.modelo, g.clave): g.ratio for g in con_datos}
     esperados = sum(g.esperados for g in con_datos)
     if esperados:
         factores["*"] = sum(g.observados for g in con_datos) / esperados
@@ -202,7 +203,9 @@ def _corregida(evaluacion: Evaluacion, factores: Mapping[str, float]) -> float |
     pd = _pd_12m(evaluacion)
     if pd is None:
         return None
-    factor = factores.get(evaluacion.rating or "", factores.get("*", 1.0))
+    rating = evaluacion.rating or ""
+    claves = (clave_rating(evaluacion.modelo, rating), clave_rating(None, rating), "*")
+    factor = next((factores[c] for c in claves if c in factores), 1.0)
     return min(1.0, pd * factor)
 
 

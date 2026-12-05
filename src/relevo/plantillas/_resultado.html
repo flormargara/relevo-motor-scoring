@@ -1,11 +1,12 @@
 {# El resultado de un análisis de Chat with your data, dibujado desde los datos (no desde el texto del agente). #}
-{% from "_macros.html" import tabla, NOMBRES %}
+{% from "_macros.html" import tabla, tabla_modelos, tabla_ratings, NOMBRES %}
 {% if error %}
 <div class="aviso" style="margin: 8px 0 0;">El análisis no se pudo correr: {{ error }}</div>
 {% elif analisis == "monitoreo" and resultado %}
 <details class="resultado" open>
   <summary>Monitoreo · cartera hasta {{ resultado.corte.strftime("%m/%Y") if resultado.corte else "—" }}</summary>
-  {{ tabla(resultado.por_rating, "Rating") }}
+  {% if resultado.por_modelo | length > 1 %}<div style="margin-bottom: 12px;">{{ tabla_modelos(resultado.por_modelo) }}</div>{% endif %}
+  {{ tabla_ratings(resultado.por_rating) }}
   {% if resultado.alertas %}<p class="suave" style="margin: 8px 0 0; font-size: 13px;">{{ resultado.alertas | length }} alertas. El detalle está en <a href="/monitoreo">Monitoreo</a>.</p>{% endif %}
 </details>
 {% elif analisis == "evaluaciones" and resultado %}

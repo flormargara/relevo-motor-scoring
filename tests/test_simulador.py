@@ -122,6 +122,25 @@ def test_factores_para_ratings_sin_datos():
     assert set(factores) == {"B", "*"} and factores["B"] == factores["*"] == pytest.approx(2, rel=0.01)
 
 
+def test_la_pd_se_corrige_con_el_o_e_del_rating_de_su_propio_modelo(versiones):
+    """La misma letra en otro modelo es otra escala: su O/E no corrige esta PD."""
+    caso = _caso(versiones, "a")
+    rating, modelo = caso.evaluacion.rating, caso.evaluacion.modelo
+    propio = [replace(_otorgada(f"p{i}", rating, 0.05), modelo=modelo) for i in range(100)]
+    otro = [replace(_otorgada(f"o{i}", rating, 0.05), modelo="otro.json") for i in range(100)]
+    registros = [_registro(f"p{i}", 12, {6: 90} if i < 10 else None) for i in range(100)]
+    registros += [_registro(f"o{i}", 12, {6: 90} if i < 25 else None) for i in range(100)]
+
+    simulacion = _simular(versiones, [caso], otorgadas=propio + otro, registros=registros)
+
+    assert simulacion.factores[f"{modelo} · {rating}"] == pytest.approx(2, rel=0.01)
+    assert simulacion.factores[f"otro.json · {rating}"] == pytest.approx(5, rel=0.01)
+    pd = pd_a_horizonte(caso.evaluacion.pd, 6)
+    assert simulacion.vigente.pd_corregida_promedio == pytest.approx(
+        min(1, pd * simulacion.factores[f"{modelo} · {rating}"])
+    )
+
+
 # --- cambios a las reglas ------------------------------------------------------
 
 CONTENIDO = {

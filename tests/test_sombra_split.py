@@ -286,3 +286,43 @@ def test_sin_url_la_sombra_queda_no_evaluable(versiones):
     assert evaluacion.veredicto is Veredicto.APROBADO
     (sombra,) = [p for p in evaluacion.traza if p.etapa == "sombra"]
     assert sombra.resultado == "no evaluable" and "sin URL" in sombra.detalle["motivo"]
+
+
+# --- el modelo que decidió (monitoreo por modelo) ----------------------------------------
+
+
+@pytest.mark.parametrize("decide", ["pyme-prueba@1", "pyme-prueba@2"])
+def test_la_evaluacion_guarda_el_modelo_que_decidio(versiones, decide):
+    reglas = _split(versiones)
+    modelos = _modelos({"pyme-prueba@1": _ok(0.03), "pyme-prueba@2": _ok(0.15, version="2")})
+    solicitud = Solicitud(_cuit_para(reglas, decide), "pyme", 10_000_000, 12)
+    repo = Repositorio()
+    id = repo.crear_solicitud(solicitud, {"ventas_anuales": 240_000_000})
+
+    evaluacion = evaluar(solicitud, reglas, armar_consultor(BASE_PYME, modelo_ml=modelos))
+    guardada = repo.evaluacion(repo.guardar_evaluacion(id, evaluacion))
+
+    assert evaluacion.modelo == guardada.evaluacion.modelo == decide
+    (decisiones,) = repo.decisiones_por_modelo()
+    assert (decisiones.modelo, decisiones.evaluadas) == (decide, 1)
+
+
+def test_si_un_killer_corta_antes_del_modelo_no_es_de_ninguno(versiones):
+    reglas = _split(versiones)
+    base = {**BASE_PYME, "propios": {"lista_negra": True}}
+
+    evaluacion = evaluar(solicitud_pyme(), reglas, armar_consultor(base))
+
+    assert evaluacion.veredicto is Veredicto.RECHAZADO and evaluacion.modelo is None
+
+
+def test_sin_pd_del_modelo_la_evaluacion_igual_es_de_ese_modelo(versiones):
+    reglas = _split(versiones)
+    cuit = _cuit_para(reglas, "pyme-prueba@1")
+    modelos = _modelos(
+        {"pyme-prueba@1": {"estado": "no_disponible", "motivo": "caído"}, "pyme-prueba@2": _ok(0.15, "2")}
+    )
+
+    evaluacion = evaluar(Solicitud(cuit, "pyme", 10_000_000, 12), reglas, armar_consultor(BASE_PYME, modelo_ml=modelos))
+
+    assert evaluacion.veredicto is Veredicto.DERIVAR and evaluacion.modelo == "pyme-prueba@1"

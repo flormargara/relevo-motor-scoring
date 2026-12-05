@@ -34,3 +34,39 @@
     </tbody>
   </table>
 {% endmacro %}
+{% macro tabla_modelos(modelos) %}
+  {% set ventana = modelos[0].meses_comparables if modelos else 0 %}
+  <table>
+    <thead><tr>
+      <th>Modelo</th><th class="num" title="Solicitudes que llegaron al modelo">Evaluadas</th><th class="num">Aprobación</th><th class="num">Derivación</th>
+      <th class="num">Créditos</th><th class="num">O/E (IC 95%)</th><th>Calibración</th>
+      <th class="num" title="90 días de mora o más en los primeros {{ ventana }} meses, con IC 95%">Default {{ ventana }} m</th>
+    </tr></thead>
+    <tbody>
+    {% for m in modelos %}
+      <tr>
+        <td><strong>{{ m.clave }}</strong></td>
+        <td class="num">{{ m.evaluadas | numero }}</td>
+        <td class="num">{{ m.tasa_aprobacion | porcentaje(1) }}</td>
+        <td class="num">{{ m.tasa_derivacion | porcentaje(1) }}</td>
+        <td class="num">{{ m.calibracion.creditos | numero }}</td>
+        <td class="num">{{ oe(m.calibracion) }}</td>
+        <td>{{ estado(m.calibracion) }}</td>
+        <td class="num">{% if m.maduros %}<strong>{{ m.tasa_default | porcentaje(1) }}</strong><div class="suave" style="font-size: 12px;">{{ m.ic_default[0] | porcentaje(1) }}–{{ m.ic_default[1] | porcentaje(1) }} · {{ m.defaults }} de {{ m.maduros | numero }}</div>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+{# Por rating: una tabla por modelo cuando hay más de uno, porque cada modelo tiene su escala. #}
+{% macro tabla_ratings(grupos) %}
+  {% set modelos = grupos | map(attribute="modelo") | unique | list %}
+  {% if modelos | length > 1 %}
+    {% for m in modelos %}
+      <h3 style="margin: {{ '0' if loop.first else '16px' }} 0 6px; font-size: 14px;">{{ m or "Sin modelo registrado" }}</h3>
+      {{ tabla(grupos | selectattr("modelo", "equalto", m) | list, "Rating") }}
+    {% endfor %}
+  {% else %}
+    {{ tabla(grupos, "Rating") }}
+  {% endif %}
+{% endmacro %}
