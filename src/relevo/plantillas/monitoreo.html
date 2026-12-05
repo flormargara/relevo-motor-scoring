@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set seccion = "monitoreo" %}
 {% block titulo %}Monitoreo{% endblock %}
-{% from "_macros.html" import tabla, estado %}
+{% from "_macros.html" import tabla, tabla_modelos, tabla_ratings, estado %}
 {% block contenido %}
 <h1>Monitoreo de cartera</h1>
 <p class="sub">Default observado contra la PD del scorecard, con la cartera que informa la entidad{% if informe and informe.corte %} hasta {{ informe.corte.strftime("%m/%Y") }}{% endif %}.</p>
@@ -34,9 +34,18 @@
   {% endfor %}
 </section>
 
+{% if informe.por_modelo | length > 1 %}
+<section class="tarjeta" id="modelos">
+  <h2>Por modelo</h2>
+  <p class="suave" style="margin-top: 0;">Con el split, cada solicitante cae al azar en un modelo, así que se pueden comparar. Evaluadas son las solicitudes que llegaron al modelo (las que corta un killer antes no son de ninguno), y sobre ellas se calculan la aprobación y la derivación. El O/E dice si la PD de cada modelo está calibrada, a su propio horizonte. El default compara a todos en la misma ventana, la del horizonte más corto (90 días de mora o más en esos meses), y mide cada modelo junto con su política.</p>
+  {{ tabla_modelos(informe.por_modelo) }}
+</section>
+{% endif %}
+
 <section class="tarjeta">
   <h2>Por rating</h2>
-  {{ tabla(informe.por_rating, "Rating") }}
+  {% if informe.por_modelo | length > 1 %}<p class="suave" style="margin-top: 0;">Cada modelo tiene su escala: la A de uno no es la A de otro.</p>{% endif %}
+  {{ tabla_ratings(informe.por_rating) }}
 </section>
 
 <section class="tarjeta">
@@ -44,14 +53,17 @@
   {{ tabla(informe.por_cohorte, "Cohorte") }}
   {% if informe.por_rating_cohorte %}
   {% set cohortes = informe.por_cohorte | map(attribute="clave") | list %}
+  {% set modelos = informe.por_rating_cohorte.keys() | map("first") | unique | list %}
   <details style="margin-top: 12px;">
     <summary>Mora temprana por rating y cohorte</summary>
+    {% for m in modelos %}
+    {% if modelos | length > 1 %}<h3 style="margin: 12px 0 6px; font-size: 14px;">{{ m or "Sin modelo registrado" }}</h3>{% endif %}
     <table style="margin-top: 8px;">
-      <thead><tr><th>Cohorte</th>{% for r in informe.por_rating_cohorte %}<th class="num">{{ r }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th>Cohorte</th>{% for (mm, r) in informe.por_rating_cohorte if mm == m %}<th class="num">{{ r }}</th>{% endfor %}</tr></thead>
       <tbody>
       {% for c in cohortes %}
         <tr><td>{{ c }}</td>
-        {% for r, grupos in informe.por_rating_cohorte.items() %}
+        {% for (mm, r), grupos in informe.por_rating_cohorte.items() if mm == m %}
           {% set g = (grupos | selectattr("clave", "equalto", c) | list | first) if grupos | selectattr("clave", "equalto", c) | list else none %}
           <td class="num">{% if g and g.mora_temprana_base %}{{ g.tasa_mora_temprana | porcentaje(1) }} <span class="suave" style="font-size: 12px;">({{ g.mora_temprana_base }})</span>{% else %}—{% endif %}</td>
         {% endfor %}
@@ -59,6 +71,7 @@
       {% endfor %}
       </tbody>
     </table>
+    {% endfor %}
   </details>
   {% endif %}
 </section>

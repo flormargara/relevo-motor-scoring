@@ -464,6 +464,19 @@ def test_monitoreo_muestra_el_desvio_y_la_alerta(cliente):
     assert "Preguntar en el chat" in pagina and 'id="chat"' not in pagina
 
 
+def test_monitoreo_compara_los_modelos_del_split(cliente):
+    http, servicio = cliente()
+    _con_cartera(http, servicio, defaults=0)
+    assert "Por modelo" not in http.get("/monitoreo").text  # un solo modelo: el total ya lo dice
+    servicio.repositorio._ejecutar(
+        "UPDATE evaluaciones SET modelo = 'control.json' WHERE id IN (SELECT id FROM evaluaciones LIMIT 10)"
+    )
+
+    pagina = http.get("/monitoreo").text
+
+    assert 'id="modelos"' in pagina and "control.json" in pagina and "Default 6 m" in pagina
+
+
 # --- Chat with your data ----------------------------------------------------------
 
 
@@ -492,6 +505,7 @@ def test_el_chat_responde_con_el_monitoreo(cliente):
     plan, explicacion = agente.pedidos
     assert "analista: Hola" in plan["prompt"] and '(pedido: {"analisis": "ninguno"})' in plan["prompt"]
     assert '"default_observado":10' in explicacion["prompt"]
+    assert '"por_modelo":[{"modelo":"cendeu-pyme@1.0.0"' in explicacion["prompt"].replace(" ", "")
     assert http.post("/chat/preguntar", json={"pregunta": " "}).status_code == 400
 
 

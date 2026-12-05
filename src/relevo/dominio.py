@@ -61,6 +61,7 @@ class Evaluacion:
     rating: str | None = None
     oferta: Oferta | None = None
     horizonte_meses: int | None = None  # el de la PD: el del modelo que decidió
+    modelo: str | None = None  # el modelo que decidió (con split, el que le tocó); None si se cortó antes
 
     def pasos(self, etapa: str) -> list[Paso]:
         return [paso for paso in self.traza if paso.etapa == etapa]

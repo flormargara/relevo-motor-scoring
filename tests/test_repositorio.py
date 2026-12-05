@@ -210,3 +210,49 @@ def test_una_base_vieja_gana_la_columna_de_fecha_de_nacimiento(tmp_path):
     repo = Repositorio(ruta)
 
     assert repo.solicitud("a").fecha_nacimiento is None
+
+
+def test_una_base_vieja_lee_de_la_traza_el_modelo_que_decidio(tmp_path):
+    """Antes de la columna ``modelo``: sale del paso rating (con split, el asignado), o del paso
+    scorecard del modelo de ML si no dio PD. Si un killer cortó antes, no es de ningún modelo."""
+    import json
+    import sqlite3
+
+    ruta = tmp_path / "vieja.sqlite"
+    repo = Repositorio(ruta)
+    trazas = {
+        "split": [{"etapa": "rating", "detalle": {"externo": "a@1", "split": {"asignado": "b.v2.json"}}}],
+        "externo": [{"etapa": "rating", "detalle": {"externo": "a@1", "modelo": "a.1.json"}}],
+        "puntos": [{"etapa": "rating", "detalle": {"modelo": "pyme.v2.json"}}],
+        "sin_pd": [{"etapa": "scorecard", "regla": "a@1", "resultado": "no disponible"}],
+        "killer": [{"etapa": "killer", "regla": "lista_negra", "resultado": "salta"}],
+    }
+    for caso, traza in trazas.items():
+        id = repo.crear_solicitud(solicitud_pyme())
+        repo._ejecutar(
+            "INSERT INTO evaluaciones (solicitud_id, creada_en, version_reglas, veredicto, motivos, traza, "
+            "fuentes_no_consultadas, denominacion) VALUES (?, '2026-12-01T00:00:00', 'pyme.v5', 'RECHAZADO', "
+            "'[]', ?, '[]', ?)",
+            (id, json.dumps([{"regla": "", "resultado": "", "detalle": {}} | p for p in traza]), caso),
+        )
+    repo._conexion.close()
+    conexion = sqlite3.connect(ruta)
+    conexion.execute("ALTER TABLE evaluaciones DROP COLUMN modelo")
+    conexion.commit()
+    conexion.close()
+
+    repo = Repositorio(ruta)
+
+    modelos = dict(repo._ejecutar("SELECT denominacion, modelo FROM evaluaciones").fetchall())
+    assert modelos == {
+        "split": "b.v2.json",
+        "externo": "a@1",
+        "puntos": "pyme.v2.json",
+        "sin_pd": "a@1",
+        "killer": None,
+    }
+    assert {d.modelo: d.evaluadas for d in repo.decisiones_por_modelo()} == {
+        "a@1": 2,
+        "b.v2.json": 1,
+        "pyme.v2.json": 1,
+    }

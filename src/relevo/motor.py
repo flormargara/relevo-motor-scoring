@@ -53,6 +53,7 @@ class _Evaluacion:
         self.pd: float | None = None
         self.rating: str | None = None
         self.horizonte_meses: int | None = None
+        self.modelo: str | None = None  # el decisor, una vez que la evaluación llegó al modelo
         self.decisor = reglas.asignar(solicitud.cuit)  # el modelo que decide (con split, el que le tocó)
         self.variables_solicitud = {
             "cuit": identificacion.normalizar(solicitud.cuit),
@@ -115,6 +116,7 @@ class _Evaluacion:
     def _scorecard(self) -> None:
         """El modelo que decide da la PD y el rating. Después se calculan los de sombra (y los otros del
         split), aunque el que decide haya cortado la evaluación: sus PD se guardan en la traza."""
+        self.modelo = self.decisor.id
         try:
             if self.decisor.externo:
                 self._modelo_externo(self.decisor)
@@ -433,6 +435,7 @@ class _Evaluacion:
             rating=self.rating,
             oferta=oferta,
             horizonte_meses=self.horizonte_meses,
+            modelo=self.modelo,
         )
 
 
