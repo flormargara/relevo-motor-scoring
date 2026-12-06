@@ -18,6 +18,18 @@ El alcance acordado está en [docs/acuerdos-demo-v1.md](docs/acuerdos-demo-v1.md
 - `modelos/`: el scorecard de cada segmento, con sus ratings y topes de PD (los ratings son del modelo, no se editan desde la app).
 - `tests/`: pytest.
 
+### Mapa de la arquitectura
+
+[`docs/arquitectura/arquitectura.html`](docs/arquitectura/arquitectura.html) es un mapa navegable de la app: módulos por capa con sus dependencias, motor, seams, fuentes, base, API, pantallas, agentes, reglas, modelos y ADRs. Se abre con doble clic, sin servidor. Los mismos datos están en [`arquitectura.json`](docs/arquitectura/arquitectura.json).
+
+Las dependencias, las líneas, los tests, los ADRs, las versiones de reglas y los modelos se miden del código. El rol de cada módulo y las descripciones están curados en el script. Después de cambiar la estructura, se regenera con:
+
+```bash
+python3 scripts/generar_arquitectura.py
+```
+
+Si agregás un módulo a `src/relevo/` y no lo sumás a `MODULOS` en el script, el script falla y te dice cuál falta.
+
 ## Correr la app
 
 ```bash
