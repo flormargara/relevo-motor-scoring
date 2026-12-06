@@ -248,15 +248,18 @@ def crear_paginas(servicio: Servicio) -> APIRouter:
         except AgenteNoDisponible as error:
             return JSONResponse({"error": f"No se pudo responder: {error}"}, status_code=503)
         plan = respuesta.plan
+        analisis, resultado = respuesta.para_la_tabla()
         tabla = PLANTILLAS.env.get_template("_resultado.html").render(
-            analisis=plan.analisis, resultado=respuesta.resultado, error=respuesta.error, flujos=servicio.flujos()
+            analisis=analisis, resultado=resultado, error=respuesta.error, flujos=servicio.flujos()
         )
-        simulable = plan.analisis == "simulacion" and plan.origen == "cambios" and respuesta.resultado is not None
+        cambios = respuesta.cambios_para_el_borrador()
         return {
             "respuesta": respuesta.texto,
+            "aviso": respuesta.aviso,
             "plan": plan.a_dict(),
             "tabla": tabla,
-            "borrador": {"flujo": plan.flujo, "cambios": list(plan.cambios)} if simulable else None,
+            # con cifras sin respaldo no se ofrece guardar: primero hay que mirar el resultado
+            "borrador": {"flujo": plan.flujo, "cambios": cambios} if cambios and not respuesta.aviso else None,
         }
 
     @router.post("/chat/borrador")

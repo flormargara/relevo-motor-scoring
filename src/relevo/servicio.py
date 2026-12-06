@@ -12,6 +12,7 @@ evaluaciones, siempre de solo lectura.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import threading
@@ -24,7 +25,16 @@ from typing import Any
 import httpx
 import yaml
 
-from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador, topes_monotributo
+from relevo import (
+    chat,
+    chat_agente,
+    chat_datos,
+    identificacion,
+    lectura_documentos,
+    monitoreo,
+    simulador,
+    topes_monotributo,
+)
 from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera, RegistroCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
@@ -250,7 +260,10 @@ class Servicio:
             chat_datos.Turno(str(t["rol"]), str(t["texto"]), t.get("plan") if isinstance(t.get("plan"), dict) else None)
             for t in historial
         ]
-        return chat_datos.responder(pregunta, turnos, self, self.cliente_claude)
+        # RELEVO_CHAT elige la candidata mientras se comparan (docs/agentes/chat-datos/diseno.md)
+        modo = os.environ.get("RELEVO_CHAT", "flujo").strip().lower()
+        responder = chat_agente.responder if modo == "agente" else chat_datos.responder
+        return responder(pregunta, turnos, self, self.cliente_claude)
 
     def flujos(self) -> dict[str, str]:
         return {id: flujo.nombre for id, flujo in flujos().items()}
@@ -267,6 +280,9 @@ class Servicio:
             f"Flujo {flujo} ({flujos()[flujo].nombre}), reglas vigentes {reglas.id} ({borrador}):\n{contenido}\n"
             f"Catálogo de variables de {flujo}:\n{variables}"
         )
+
+    def contenido_reglas(self, flujo: str) -> dict[str, Any]:
+        return self.versiones.contenido(flujo)
 
     def simular(
         self, flujo: str, origen: str, operaciones: Sequence[Mapping], version: int | None = None

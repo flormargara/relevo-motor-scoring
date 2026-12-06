@@ -42,7 +42,9 @@ def test_ningun_cuit_llega_al_agente(servicio):
 
 def test_la_base_es_deterministica(servicio, tmp_path):
     otra = construir(tmp_path / "otra")
-    assert chat_datos.resumen_evaluaciones(otra.evaluaciones()) == chat_datos.resumen_evaluaciones(servicio.evaluaciones())
+    assert chat_datos.resumen_evaluaciones(otra.evaluaciones()) == chat_datos.resumen_evaluaciones(
+        servicio.evaluaciones()
+    )
 
 
 @pytest.mark.parametrize(
@@ -125,3 +127,20 @@ def test_una_falla_cuenta_y_lo_grave_no_se_promedia():
     assert resumen["casos_con_error_grave"] == ["chat-04"]
     assert resumen["disponible"] == pytest.approx(4 / 5)
     assert not resumen["cumple"]
+
+
+def test_proponer_elige_el_corte_que_mas_aprueba_cumpliendo(servicio):
+    propuesta = chat_datos.proponer("pyme", {"metrica": "pd_corregida_promedio", "maximo": 0.03}, servicio)
+    candidatas = [p.simulacion.candidata for p in propuesta.curva.puntos]
+
+    assert propuesta.elegido is not None and propuesta.cumplen[propuesta.elegido]
+    assert all(c.pd_corregida_promedio <= 0.03 for c, ok in zip(candidatas, propuesta.cumplen, strict=True) if ok)
+    assert candidatas[propuesta.elegido].aprobadas == max(c.aprobadas for c, ok in zip(candidatas, propuesta.cumplen,
+                                                                                         strict=True) if ok)  # fmt: skip
+    datos = chat_datos.a_datos(propuesta)
+    assert json.dumps(datos) and datos["propuesta"] is not None
+
+
+def test_una_restriccion_imposible_no_propone_nada(servicio):
+    propuesta = chat_datos.proponer("pyme", {"metrica": "pd_corregida_promedio", "maximo": 0.0}, servicio)
+    assert propuesta.elegido is None and chat_datos.a_datos(propuesta)["propuesta"] is None

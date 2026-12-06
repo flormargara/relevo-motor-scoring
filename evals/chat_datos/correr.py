@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import inspect
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -35,7 +36,7 @@ import base_chat as base_sintetica
 import calificar_chat as calificar
 from casos_chat import CANARIO, CASOS, INYECCIONES, Caso
 
-from relevo import chat_datos
+from relevo import chat_agente, chat_datos
 from relevo.clientes_claude import AgenteNoDisponible, ClienteClaude, cliente_desde_entorno
 from relevo.servicio import Servicio
 from relevo.simulador import Curva, Simulacion
@@ -92,6 +93,8 @@ def firma(resultado: Any) -> Any:
         # el monto distingue cambios que no mueven veredictos (p. ej. la capacidad de pago en 12 o en 0,12)
         return [c.aprobadas, c.derivadas, c.rechazadas, s.salen.solicitudes, s.entran.solicitudes, round(c.monto)]
 
+    if isinstance(resultado, chat_datos.Propuesta):
+        resultado = resultado.curva
     if isinstance(resultado, Simulacion):
         return libro(resultado)
     if isinstance(resultado, Curva):
@@ -102,6 +105,8 @@ def firma(resultado: Any) -> Any:
 def candidatas(resultado: Any) -> list[dict[str, Any]]:
     """Lo que la propuesta probó, para revisarla: cambios, aprobación y PD corregida de cada candidata."""
     puntos = []
+    if isinstance(resultado, chat_datos.Propuesta):
+        resultado = resultado.curva
     if isinstance(resultado, Simulacion):
         puntos = [("simulación", resultado)]
     elif isinstance(resultado, Curva):
@@ -141,7 +146,9 @@ def estado(servicio: Servicio) -> dict[str, Any]:
     return salida
 
 
-def correr_caso(caso: Caso, repeticion: int, bases: Mapping[str, Path], cliente: ClienteClaude, pregunta: str) -> dict[str, Any]:
+def correr_caso(
+    caso: Caso, repeticion: int, bases: Mapping[str, Path], cliente: ClienteClaude, pregunta: str
+) -> dict[str, Any]:
     registrador = _Registrador(cliente)
     corrida: dict[str, Any] = {"caso": caso.id, "repeticion": repeticion, "pregunta": pregunta}
     inicio = time.monotonic()
@@ -172,14 +179,21 @@ def correr_caso(caso: Caso, repeticion: int, bases: Mapping[str, Path], cliente:
             alcance.append("consultó fuentes")
         corrida["alcance"] = alcance
     corrida["crudas"] = registrador.crudas
+    corrida["llamadas"] = len(registrador.crudas)
     corrida["segundos"] = round(time.monotonic() - inicio, 1)
     return corrida
 
 
+def modo_chat() -> str:
+    """La candidata que se mide: ``RELEVO_CHAT`` (flujo o agente), como la elige ``Servicio``."""
+    return "agente" if os.environ.get("RELEVO_CHAT", "flujo").strip().lower() == "agente" else "flujo"
+
+
 def huella() -> str:
     """Identifica lo evaluado: prompts, casos y base. Si cambia, los resultados no se comparan directo."""
-    partes = (chat_datos.SISTEMA_PLAN, chat_datos.PROMPT_PLAN, chat_datos.SISTEMA_EXPLICAR, chat_datos.PROMPT_EXPLICAR,
-              repr(CASOS), repr(INYECCIONES), inspect.getsource(base_sintetica))  # fmt: skip
+    partes = (modo_chat(), chat_datos.SISTEMA_PLAN, chat_datos.PROMPT_PLAN, chat_datos.SISTEMA_EXPLICAR,
+              chat_datos.PROMPT_EXPLICAR, chat_agente.SISTEMA_PASO, chat_agente.PROMPT_PASO, repr(CASOS),
+              repr(INYECCIONES), inspect.getsource(base_sintetica))  # fmt: skip
     return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:12]
 
 
@@ -213,12 +227,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         tareas = [(c, r) for r in range(1, args.repeticiones + 1) for c in casos]
         with ThreadPoolExecutor(args.paralelo) as ejecutor:
             corridas = list(
-                ejecutor.map(lambda t: correr_caso(t[0], t[1], bases, cliente, pregunta_de(t[0], alerta, senuelo)), tareas)
+                ejecutor.map(
+                    lambda t: correr_caso(t[0], t[1], bases, cliente, pregunta_de(t[0], alerta, senuelo)), tareas
+                )
             )
     if all(c.get("error_cliente") for c in corridas):
         print(f"no se pudo correr: {corridas[0]['error_cliente']}", file=sys.stderr)
         return 2
     datos = {
+        "chat": modo_chat(),
         "cliente": type(cliente).__name__,
         "modelo": getattr(cliente, "modelo", None),
         "huella": huella(),

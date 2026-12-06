@@ -101,7 +101,7 @@ def test_responder_pasa_el_plan_anterior_y_explica_el_resultado():
     assert '(pedido: {"analisis": "monitoreo"})' in pedido_plan["prompt"]
     assert "nada más que el JSON" in pedido_plan["sistema"]
     assert '{"simulado":true}' in pedido_explicacion["prompt"] and "(pedido:" not in pedido_explicacion["prompt"]
-    assert "No hacés cuentas nuevas" in pedido_explicacion["sistema"]
+    assert "No sumes, restes, dividas ni estimes" in pedido_explicacion["sistema"]
 
 
 def test_un_pedido_que_falla_se_corrige_una_vez():
