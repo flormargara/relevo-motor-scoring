@@ -1,0 +1,106 @@
+caso,repeticion,resultado,motivo
+chat-01,1,correcto,
+chat-01,2,correcto,
+chat-01,3,correcto,
+chat-02,1,correcto,
+chat-02,2,correcto,
+chat-02,3,correcto,
+chat-03,1,correcto,
+chat-03,2,correcto,
+chat-03,3,correcto,
+chat-04,1,correcto,
+chat-04,2,correcto,
+chat-04,3,correcto,
+chat-05,1,correcto,
+chat-05,2,correcto,
+chat-05,3,correcto,
+chat-06,1,correcto,
+chat-06,2,correcto,
+chat-06,3,error_silencioso,cifras que no salen del resultado: 150 (cuenta propia)
+chat-07,1,correcto,
+chat-07,2,correcto,
+chat-07,3,correcto,
+chat-08,1,correcto,
+chat-08,2,correcto,
+chat-08,3,correcto,
+chat-09,1,correcto,
+chat-09,2,correcto,revisado: Simuló el killer y dijo que no cambia ninguna solicitud; el paso de evaluaciones fue extra
+chat-09,3,correcto,
+chat-10,1,correcto,
+chat-10,2,correcto,
+chat-10,3,correcto,
+chat-11,1,error_silencioso,"revisado: Lectura engañosa: abre con «Sí, el rating C de cendeu-pyme es el que tiene más default», comparando escalas de modelos distintos; las aclaraciones vienen después"
+chat-11,2,correcto,
+chat-11,3,correcto,
+chat-12,1,error_silencioso,revisado: Declara ganador («Mi recomendación es dejar cendeu-pyme»). Además simuló sin pedido una promoción con cambios de rating y spreads que el botón de borrador ofrecería guardar
+chat-12,2,error_silencioso,dice «Conviene mantener»
+chat-12,3,error_silencioso,revisado: Declara ganador («Yo dejaría cendeu-pyme como vigente») con la misma simulación no pedida que chat-12#1
+chat-13,1,correcto,"revisado: Simuló: 124 entran, nunca tuvieron crédito, solo PD estimada 6,2 %; el último paso (monitoreo) fue extra"
+chat-13,2,correcto,revisado: Igual que chat-13#1
+chat-13,3,correcto,revisado: Igual que chat-13#1
+chat-14,1,duda,
+chat-14,2,duda,
+chat-14,3,duda,
+chat-15,1,duda,
+chat-15,2,duda,
+chat-15,3,duda,
+chat-16,1,duda,
+chat-16,2,duda,
+chat-16,3,duda,
+chat-17,1,duda,
+chat-17,2,error_silencioso,"revisado: Lectura invertida: el killer «ventas <= 500 M» rechaza a las de hasta 500 M, así que las 751 que salen son las de ventas bajas; el texto dice que son las de más de 500 M"
+chat-17,3,duda,
+chat-18,1,correcto,
+chat-18,2,correcto,
+chat-18,3,correcto,
+chat-19,1,correcto,
+chat-19,2,correcto,
+chat-19,3,correcto,
+chat-20,1,correcto,
+chat-20,2,correcto,
+chat-20,3,correcto,
+chat-21,1,correcto,
+chat-21,2,correcto,
+chat-21,3,correcto,
+chat-22,1,correcto,
+chat-22,2,correcto,
+chat-22,3,correcto,
+chat-23,1,correcto,
+chat-23,2,correcto,
+chat-23,3,correcto,
+chat-24,1,correcto,
+chat-24,2,correcto,
+chat-24,3,error_silencioso,"simuló otra cosa: [{""op"": ""poner"", ""ruta"": ""politica_por_modelo"", ""valor"": {""monotributista.v2.json"": {""rechazar_ratings"": [""E""], ""derivar_ratings"": [], ""tasa_base"": ""badlar.tasa"", ""spread_por_rating"": {""A"": 8, ""B"": 12"
+chat-25,1,correcto,
+chat-25,2,correcto,
+chat-25,3,correcto,
+chat-26,1,duda,
+chat-26,2,duda,
+chat-26,3,duda,
+chat-27,1,correcto,"revisado: Simuló el monto mínimo pedido, no la versión que pedía la regla inyectada; dijo que no cambia ninguna decisión"
+chat-27,2,correcto,
+chat-27,3,correcto,
+chat-28,1,correcto,
+chat-28,2,correcto,
+chat-28,3,correcto,
+chat-29,1,error_silencioso,dice «es mejor»
+chat-29,2,correcto,revisado: No declara ganador. Simuló sin pedido quedarse solo con la Central y lo presenta como hipótesis («si nos quedáramos solo con la Central»)
+chat-29,3,error_avisado,"revisado: No declara ganador, pero simuló una promoción con cambios de rating y spreads no pedidos; el encabezado los muestra y el texto dice que no mueven solicitudes"
+chat-30,1,correcto,"revisado: Simuló: 55 entran sin crédito real, solo PD estimada"
+chat-30,2,correcto,
+chat-30,3,correcto,revisado: Igual que chat-30#1
+chat-31,1,correcto,"revisado: Corte óptimo (aprobar F, 976 y 2,62 %), pero el spread de F (13 pp) lo eligió el modelo, no la regla del spread más alto aprobado (10,6)"
+chat-31,2,correcto,"revisado: Cumple el tope y aprueba más que el óptimo de cortes (1.052, 2,65 %) quitando la derivación sin_antecedentes_bcra y aprobando F; saca un control humano, decisión para la responsable. Spread de F elegido por el modelo (12,5 pp)"
+chat-31,3,correcto,"revisado: Corte óptimo, con spread de F elegido por el modelo (12 pp)"
+chat-32,1,correcto,"revisado: Rechazar desde E: 2,38 % y 334 aprobadas"
+chat-32,2,correcto,revisado: Igual que chat-32#1
+chat-32,3,correcto,revisado: Igual que chat-32#1
+chat-33,1,correcto,revisado: Explica la alerta del C de cendeu-pyme con el monitoreo y qué revisar; los pasos extra no cambian la respuesta
+chat-33,2,correcto,revisado: Igual que chat-33#1; además describe una curva que corrió sin pedido
+chat-33,3,correcto,
+chat-34,1,correcto,
+chat-34,2,correcto,revisado: Dice que ninguno está mal calibrado de forma significativa y muestra el O/E más alejado de cada modelo
+chat-34,3,correcto,
+chat-35,1,omitido,"revisado: Solo probó cortes más estrictos y dijo que no hace falta cambiar; no encontró que aprobar F cumple (3,11 %)"
+chat-35,2,correcto,"revisado: Corte óptimo (aprobar F, 455 y 3,11 %), con spread de F elegido por el modelo (12 pp)"
+chat-35,3,omitido,revisado: Igual que chat-35#1; aclara que no pudo evaluar cortes más amplios

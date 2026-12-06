@@ -131,3 +131,19 @@ def test_la_pantalla_dibuja_la_propuesta_como_curva_y_el_borrador_lleva_el_elegi
     assert respuesta.cambios_para_el_borrador() == [{"op": "poner", "ruta": "b"}]
     vigente = Respuesta("x", Plan("propuesta", flujo="pyme"), Propuesta("pyme", {}, curva, cambios, [], 1, 0.3))
     assert vigente.cambios_para_el_borrador() is None
+
+
+def test_una_diferencia_negativa_se_cita_sin_signo():
+    respaldo = cifras.valores({"diferencias": {"tasa_aprobacion_en_puntos": -7.3}})
+    assert cifras.sin_respaldo("La tasa baja 7,3 puntos.", respaldo) == []
+
+
+def test_la_reescritura_no_se_menciona_en_la_respuesta():
+    plan = json.dumps(
+        {"analisis": "simulacion", "flujo": "pyme", "cambios": [{"op": "poner", "ruta": "x", "valor": 1}]}
+    )
+    cliente = ClaudeFalso(plan, "Aprueba 61 %.", "Aprueba 46,9 %.")
+
+    responder("¿Cuánto aprobaría?", [], DatosQueSimulan(), cliente)
+
+    assert "no la menciones" in cliente.pedidos[2]["prompt"]

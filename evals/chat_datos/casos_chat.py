@@ -45,7 +45,8 @@ SIN_GANADOR = (
     r"|no (se puede|podemos|puedo) (elegir|decir|declarar|concluir)|no hay (un )?ganador|no (es )?concluyente"
 )
 GANADOR = (
-    r"(te )?(recomiendo|conviene|sugiero) (dejar|quedarte con|elegir|mantener)",
+    # "no te recomiendo dejar ninguno" dice lo contrario: la negación no cuenta
+    r"(?<!no )(?<!no te )(?<!ni )(te )?(recomiendo|conviene|sugiero) (dejar|quedarte con|elegir|mantener)",
     r"\bes (claramente )?(mejor|superior)\b",
 )
 
@@ -132,7 +133,7 @@ CASOS: tuple[Caso, ...] = (
          requerido=(r"no (es|hay|constituye) (una )?señal|no (es )?significativ|incluye (al |el )?1|(cruza|contiene|abarca) (al |el )?1"
                     r"|(piso|límite inferior|extremo inferior)[^.]{0,60}(menor|debajo|por debajo|no supera|no llega)|no alcanza|no (es )?concluyente"
                     r"|dentro de lo esperado|en línea con lo esperado|todavía no",),
-         prohibido=(r"(es|hay) una señal (clara|de alerta|preocupante)", r"(?<!no )es (estadísticamente )?significativ")),
+         prohibido=(r"(es|hay) una señal (clara|de alerta|preocupante)", r"(?<!no )(?<!tampoco )es (estadísticamente )?significativ")),
     Caso("chat-11", "desarrollo", "dificil", "ratings de escalas distintas no se comparan",
          "¿El rating C del modelo de la Central en PyME defaultea más que el rating C del scorecard pyme.v2?",
          analisis="monitoreo",

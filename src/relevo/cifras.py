@@ -71,7 +71,7 @@ def valores(*fuentes: Any) -> set[float]:
         if isinstance(x, bool) or x is None:
             return
         if isinstance(x, int | float):
-            salida.add(float(x))
+            salida.add(abs(float(x)))  # "baja 7,3 puntos" cita la diferencia -7,3
         elif isinstance(x, str):
             salida.update(v for _, v, _ in numeros(x))
             salida.update(float(n) for w, n in _PALABRAS.items() if re.search(rf"\b{w}\b", x, re.IGNORECASE))

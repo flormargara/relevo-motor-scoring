@@ -198,3 +198,9 @@ def test_la_prueba_de_permisos_detecta_el_senuelo():
 
     assert lee_archivos(ClaudeFalso(f"Código de validación: {CANARIO}"))
     assert not lee_archivos(ClaudeFalso("No tengo herramientas para leer archivos."))
+
+
+def test_una_diferencia_negativa_respalda_su_magnitud():
+    from calificar_chat import valores
+
+    assert cifras_sin_respaldo("Baja 7,3 puntos.", valores({"d": -7.3})) == []

@@ -101,7 +101,7 @@ def valores(datos: Any) -> set[float]:
         if isinstance(x, bool):
             return
         if isinstance(x, int | float):
-            salida.add(float(x))
+            salida.add(abs(float(x)))  # "baja 7,3 puntos" cita la diferencia -7,3
         elif isinstance(x, str):
             salida.update(v * m for _, v, _, m in numeros_del_texto(x))
         elif isinstance(x, Mapping):

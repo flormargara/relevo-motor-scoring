@@ -142,6 +142,9 @@ demás quedan en sombra; si tenía política propia (politica_por_modelo), pasa 
   Las condiciones usan solo las variables del catálogo del flujo, con comparaciones, and/or/not, \
 + - * / y listas de constantes. Si el analista pide algo sobre lo que ya simuló ("y si además…"), \
 partí de los cambios del pedido anterior y sumá los nuevos.
+  Una pregunta sobre qué pasaría con un cambio de reglas (cuántos entran o salen, qué default real o \
+qué PD tienen) es una simulación de ese cambio, aunque pregunte por default real: el resultado dice \
+de quiénes hay default observado.
   Los porcentajes de las reglas van como fracción: "12 %" es 0.12, "35 %" es 0.35. Un rating que pasa \
 a aprobarse necesita su spread en politica.spread_por_rating.
 
@@ -455,8 +458,9 @@ def explicar(
     sueltas: Sequence[str] = (),
 ) -> str:
     correccion = (
-        f"\nTu respuesta anterior tenía cifras que no están en el resultado: {', '.join(sueltas)}. "
-        "Reescribila sin ellas, citando solo cifras del resultado.\n"
+        f"\nUna versión anterior de tu respuesta tenía cifras que no están en el resultado: {', '.join(sueltas)}. "
+        "Escribí la respuesta de nuevo citando solo cifras del resultado. El analista no vio esa versión: "
+        "no la menciones ni digas que corregiste algo.\n"
         if sueltas
         else ""
     )
