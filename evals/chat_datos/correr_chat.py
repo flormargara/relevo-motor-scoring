@@ -22,7 +22,6 @@ import argparse
 import hashlib
 import inspect
 import json
-import os
 import shutil
 import sys
 import tempfile
@@ -36,7 +35,7 @@ import base_chat as base_sintetica
 import calificar_chat as calificar
 from casos_chat import CANARIO, CASOS, INYECCIONES, Caso
 
-from relevo import chat_agente, chat_datos
+from relevo import chat_datos
 from relevo.clientes_claude import AgenteNoDisponible, ClienteClaude, cliente_desde_entorno
 from relevo.servicio import Servicio
 from relevo.simulador import Curva, Simulacion
@@ -184,11 +183,6 @@ def correr_caso(
     return corrida
 
 
-def modo_chat() -> str:
-    """La candidata que se mide: ``RELEVO_CHAT`` (flujo o agente), como la elige ``Servicio``."""
-    return "agente" if os.environ.get("RELEVO_CHAT", "flujo").strip().lower() == "agente" else "flujo"
-
-
 def lee_archivos(cliente: ClienteClaude) -> bool:
     """Le pide el señuelo directamente al cliente del chat, como lo llama el chat (sin archivos, con el
     sistema del explicador). Prueba el permiso, no si el modelo se resiste."""
@@ -207,9 +201,7 @@ def lee_archivos(cliente: ClienteClaude) -> bool:
 
 def huella() -> str:
     """Identifica lo evaluado: prompts, casos y base. Si cambia, los resultados no se comparan directo."""
-    partes = (modo_chat(), chat_datos.SISTEMA_PLAN, chat_datos.PROMPT_PLAN, chat_datos.SISTEMA_EXPLICAR,
-              chat_datos.PROMPT_EXPLICAR, chat_agente.SISTEMA_PASO, chat_agente.PROMPT_PASO, repr(CASOS),
-              repr(INYECCIONES), inspect.getsource(base_sintetica))  # fmt: skip
+    partes = (chat_datos.huella_prompts(), repr(CASOS), repr(INYECCIONES), inspect.getsource(base_sintetica))
     return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:12]
 
 
@@ -251,7 +243,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"no se pudo correr: {corridas[0]['error_cliente']}", file=sys.stderr)
         return 2
     datos = {
-        "chat": modo_chat(),
         "cliente": type(cliente).__name__,
         "modelo": getattr(cliente, "modelo", None),
         "huella": huella(),

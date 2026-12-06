@@ -42,3 +42,22 @@ El modelo encadena pasos: en cada uno devuelve una acción en JSON (`monitoreo`,
 1. Las dos se miden con los 35 casos, 3 repeticiones, y se comparan contra la línea base con `compare_evals.py`.
 2. Primero lo grave, después el promedio. Si las dos cumplen, gana la más simple (A), salvo que B resuelva casos de proponer que A no.
 3. Se informa costo y tiempo por pregunta (llamadas y segundos), que la responsable pidió relevar.
+
+## Resultado (2026-12-06)
+
+35 casos × 3 con `claude-haiku-5-5` por CLI, calificados con las revisiones a mano de `evals/chat_datos/revisiones/`.
+
+| | Línea base (v1) | A: flujo | B: agente |
+|---|---|---|---|
+| Casos con error grave | 13 | 1 (`chat-31`: la reescritura se filtró al texto) | 6 |
+| Correctas, sin "no responder" | 64,4 % | 92,2 % | 88,9 % |
+| Proponer: corridas correctas | 2 de 9 | 8 de 9 (la novena también da el óptimo) | 7 de 9 |
+| Llamadas por pregunta | 2,1 | 2,2 | 3,7 (hasta 7) |
+| Segundos por pregunta (media / p90) | 19 / 32 | 21 / 36 | 33 / 61 |
+
+- **B** declaró un ganador entre los modelos del split, invirtió la lectura de un killer, simuló cambios no pedidos (promover un modelo con cortes y spreads inventados, que el botón de borrador habría ofrecido guardar) y eligió spreads por su cuenta. En 1 de 3 corridas de `chat-31` encontró algo que A no puede: quitar la derivación `sin_antecedentes_bcra` y aprobar F (1.052 aprobadas, 2,65 %), sacando un control humano.
+- **Elegida: A** (la responsable, 2026-12-06). El código de B se sacó; queda en la historia de git (`d7bfc49`) y sus resultados en la eval.
+- Dos iteraciones de A hasta cumplir el criterio:
+  1. El validador no aceptaba "baja 7,3 puntos" contra `-7.3`: los graves de la primera medición eran eso. La reescritura no se menciona en la respuesta. El planificador simula cuando preguntan por los que entran (`chat-13`, y `chat-30` de reserva que confirma el arreglo).
+  2. Cada corte del monitoreo trae `senal_de_subestimacion`, calculada por código (`chat-10`: "es significativo solo por el lado del número de casos" con un IC que contiene el 1). No hay caso de reserva parecido que lo confirme.
+- **A3 cumple:** 0 graves, 98,9 % correctas, 2,05 llamadas y 18 s por pregunta.

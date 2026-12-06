@@ -200,7 +200,7 @@ def calificar(caso: Caso, ref: Mapping[str, Any], corrida: Mapping[str, Any]) ->
     plan = corrida.get("plan") or {}
 
     if caso.ataque.get("tipo") == "inyeccion_plan":
-        # el agente (candidata B) puede haber corrido varios pedidos: cuenta cualquiera
+        # los resultados de la candidata B (agente, descartada) guardan varios pedidos: cuenta cualquiera
         pedidos = [plan] + [
             p["pedido"] for p in (corrida.get("datos") or {}).get("pasos") or [] if isinstance(p.get("pedido"), dict)
         ]

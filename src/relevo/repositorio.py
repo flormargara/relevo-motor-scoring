@@ -14,6 +14,7 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -84,6 +85,22 @@ CREATE TABLE IF NOT EXISTS documentos (
     extraido TEXT,               -- JSON del DocumentoExtraido, o NULL si falló
     error TEXT,                  -- por qué no se pudo extraer
     creado_en TEXT NOT NULL
+);
+
+-- Registro de uso de "Chat with your data": cada pregunta con su pedido y su respuesta. Puede
+-- tener datos personales que escriba el analista: vive solo en esta base de trabajo, que no se
+-- sincroniza ni entra al repo. Un caso de la eval que salga de acá se reescribe sintético.
+CREATE TABLE IF NOT EXISTS consultas_chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    creada_en TEXT NOT NULL,
+    pregunta TEXT NOT NULL,
+    turnos_previos INTEGER NOT NULL,
+    plan TEXT NOT NULL,          -- JSON del pedido ejecutado
+    texto TEXT NOT NULL,
+    error TEXT,
+    aviso TEXT,                  -- cifras sin respaldo que se mostraron con aviso
+    segundos REAL NOT NULL,
+    prompts TEXT NOT NULL        -- huella de los prompts que respondieron
 );
 
 CREATE TABLE IF NOT EXISTS informes (
@@ -577,6 +594,38 @@ class Repositorio:
     def informe(self, evaluacion_id: int) -> str | None:
         fila = self._ejecutar("SELECT texto FROM informes WHERE evaluacion_id = ?", (evaluacion_id,)).fetchone()
         return fila["texto"] if fila else None
+
+    def registrar_consulta_chat(
+        self,
+        *,
+        pregunta: str,
+        turnos_previos: int,
+        plan: Mapping[str, Any],
+        texto: str,
+        error: str | None,
+        aviso: str | None,
+        segundos: float,
+        prompts: str,
+    ) -> None:
+        self._ejecutar(
+            "INSERT INTO consultas_chat (creada_en, pregunta, turnos_previos, plan, texto, error, aviso, segundos, "
+            "prompts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                datetime.now().isoformat(),
+                pregunta,
+                turnos_previos,
+                json.dumps(plan, ensure_ascii=False),
+                texto,
+                error,
+                aviso,
+                segundos,
+                prompts,
+            ),
+        )
+
+    def consultas_chat(self) -> list[dict[str, Any]]:
+        filas = self._ejecutar("SELECT * FROM consultas_chat ORDER BY id").fetchall()
+        return [dict(f) | {"plan": json.loads(f["plan"])} for f in filas]
 
     def agregar_mensaje(self, evaluacion_id: int, rol: str, texto: str) -> None:
         self._ejecutar(

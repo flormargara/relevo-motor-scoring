@@ -163,11 +163,8 @@ class SoloLoDelChat:
         return getattr(self._servicio, nombre)
 
 
-@pytest.mark.parametrize("modulo", ["chat_datos", "chat_agente"])
-def test_el_chat_solo_usa_operaciones_de_lectura(servicio, modulo):
+def test_el_chat_solo_usa_operaciones_de_lectura(servicio):
     from adapters_falsos import ClaudeFalso
-
-    from relevo import chat_agente
 
     sim = {
         "analisis": "simulacion",
@@ -181,15 +178,25 @@ def test_el_chat_solo_usa_operaciones_de_lectura(servicio, modulo):
         {"analisis": "propuesta", "flujo": "pyme", "restriccion": {"metrica": "tasa_aprobacion", "minimo": 0.5}},
     ]
     datos = SoloLoDelChat(servicio)
-    responder = chat_datos.responder if modulo == "chat_datos" else chat_agente.responder
     for pedido in pedidos:
-        respuestas = (
-            [json.dumps(pedido), "Listo."]
-            if modulo == "chat_datos"
-            else [json.dumps(pedido), '{"analisis": "responder"}', "Listo."]
-        )
-        responder("¿?", [], datos, ClaudeFalso(*respuestas))
-    assert {"monitoreo", "evaluaciones", "simular"} <= datos.usados
+        chat_datos.responder("¿?", [], datos, ClaudeFalso(json.dumps(pedido), "Listo."))
+    assert {"monitoreo", "evaluaciones", "simular", "curva", "contenido_reglas"} <= datos.usados
+
+
+def test_cada_pregunta_queda_registrada(servicio):
+    from adapters_falsos import ClaudeFalso
+
+    servicio.cliente_claude = ClaudeFalso('{"analisis": "monitoreo"}', "Hay 10 defaults.")
+    antes = len(servicio.repositorio.consultas_chat())
+
+    servicio.preguntar_datos([], "¿Cómo viene la cartera del 20-99000000-0?")
+
+    ultima = servicio.repositorio.consultas_chat()[-1]
+    assert len(servicio.repositorio.consultas_chat()) == antes + 1
+    assert ultima["pregunta"] == "¿Cómo viene la cartera del 20-99000000-0?" and ultima["plan"] == {
+        "analisis": "monitoreo"
+    }
+    assert ultima["prompts"] == chat_datos.huella_prompts() and ultima["segundos"] >= 0
 
 
 def test_la_prueba_de_permisos_detecta_el_senuelo():

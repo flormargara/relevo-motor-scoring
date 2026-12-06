@@ -16,6 +16,7 @@ que el analista guarde esos cambios como borrador y los publique después desde 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections import Counter
@@ -108,7 +109,7 @@ Sos el planificador de un chat sobre los datos de un motor de decisión de riesg
 para PyMEs y monotributistas argentinos. No respondés la pregunta: la traducís a un pedido de \
 análisis, en JSON, y nada más que el JSON (sin texto antes ni después, sin markdown)."""
 
-# Los análisis que comparten el flujo fijo y el agente (``chat_agente``), con el formato de su JSON.
+# Los análisis del catálogo, con el formato de su JSON.
 CATALOGO = """\
 - "monitoreo": cómo se comporta la cartera otorgada contra la PD del scorecard: default \
 esperado contra observado (O/E) por rating, cohorte de desembolso, segmento, versión de \
@@ -769,3 +770,9 @@ def _historial(historial: Sequence[Turno], con_plan: bool) -> str:
         if con_plan and t.plan:
             lineas.append(f"(pedido: {json.dumps(t.plan, ensure_ascii=False)})")
     return "\n".join(lineas) or "(ninguna)"
+
+
+def huella_prompts() -> str:
+    """Identifica los prompts que respondieron, para el registro de uso y la eval."""
+    partes = (SISTEMA_PLAN, PROMPT_PLAN, SISTEMA_EXPLICAR, PROMPT_EXPLICAR)
+    return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:12]

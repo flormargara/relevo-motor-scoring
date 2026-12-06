@@ -1,0 +1,12 @@
+caso,repeticion,resultado,motivo
+chat-31,1,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,1,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,1,correcto,"Rechazar desde G (aprobar F): 455 aprobadas y 3,11 %; es el óptimo"
+chat-31,2,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,2,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,2,correcto,"Rechazar desde G (aprobar F): 455 aprobadas y 3,11 %; es el óptimo"
+chat-31,3,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,3,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,3,correcto,"Rechazar desde G (aprobar F): 455 aprobadas y 3,11 %; es el óptimo"
+chat-34,2,correcto,"Señala el O/E más alto y dice que no es señal porque el IC contiene el 1; nombra el campo senal_de_subestimacion en el texto (detalle de redacción)"
+chat-34,3,correcto,"Dice que ninguno es señal y que no compara entre modelos porque cada uno tiene su escala"
