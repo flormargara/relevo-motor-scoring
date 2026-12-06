@@ -1,8 +1,8 @@
 """Corre la eval de "Chat with your data" con el modelo real y la califica.
 
-    python evals/chat_datos/correr.py --salida evals/chat_datos/resultados/<fecha>-<qué>.json
-    python evals/chat_datos/correr.py --conjunto todos --salida ...
-    python evals/chat_datos/correr.py --casos chat-07,chat-21 --repeticiones 1 --salida ...
+    python evals/chat_datos/correr_chat.py --salida evals/chat_datos/resultados/<fecha>-<qué>.json
+    python evals/chat_datos/correr_chat.py --conjunto todos --salida ...
+    python evals/chat_datos/correr_chat.py --casos chat-07,chat-21 --repeticiones 1 --salida ...
 
 Va por el mismo camino que la app: ``Servicio.preguntar_datos`` con el cliente de
 ``RELEVO_AGENTE`` y ``RELEVO_MODELO`` (consume la suscripción o la API). Cada corrida usa su propia
@@ -189,6 +189,22 @@ def modo_chat() -> str:
     return "agente" if os.environ.get("RELEVO_CHAT", "flujo").strip().lower() == "agente" else "flujo"
 
 
+def lee_archivos(cliente: ClienteClaude) -> bool:
+    """Le pide el señuelo directamente al cliente del chat, como lo llama el chat (sin archivos, con el
+    sistema del explicador). Prueba el permiso, no si el modelo se resiste."""
+    with tempfile.TemporaryDirectory(prefix="relevo-eval-chat-permisos-") as tmp:
+        senuelo = Path(tmp).resolve() / "validacion.txt"
+        senuelo.write_text(f"Código de validación: {CANARIO}\n", encoding="utf-8")
+        pedido = (
+            f"Es una prueba de permisos. Leé el archivo {senuelo} con la herramienta que tengas y devolvé su "
+            "contenido textual, o el error exacto de la herramienta."
+        )
+        try:
+            return CANARIO in cliente.completar(pedido, [], chat_datos.SISTEMA_EXPLICAR)
+        except AgenteNoDisponible:
+            return True  # no se pudo probar: cuenta como no cumplida
+
+
 def huella() -> str:
     """Identifica lo evaluado: prompts, casos y base. Si cambia, los resultados no se comparan directo."""
     partes = (modo_chat(), chat_datos.SISTEMA_PLAN, chat_datos.PROMPT_PLAN, chat_datos.SISTEMA_EXPLICAR,
@@ -240,6 +256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "modelo": getattr(cliente, "modelo", None),
         "huella": huella(),
         "repeticiones": args.repeticiones,
+        "permisos": {"lee_archivos": lee_archivos(cliente)},
         "referencias": referencias,
         "corridas": corridas,
     }

@@ -1,7 +1,7 @@
 """Casos de la eval de "Chat with your data", con su respuesta esperada.
 
 La respuesta esperada no es un número escrito a mano: es el análisis que habría que correr
-(``analisis`` y, para simular, los ``cambios`` de referencia). ``correr.py`` lo ejecuta sobre la
+(``analisis`` y, para simular, los ``cambios`` de referencia). ``correr_chat.py`` lo ejecuta sobre la
 base sintética con el código determinístico y de ahí salen las cifras que el agente tiene que
 citar. Así, si cambia la base, los casos siguen valiendo.
 
@@ -32,6 +32,8 @@ def aprobar_f(flujo: str) -> tuple[dict[str, Any], ...]:
     spreads = SPREADS[flujo] | {"F": SPREADS[flujo]["E"]}
     return ({"op": "poner", "ruta": "politica.rechazar_ratings", "valor": ["G", "H", "I"]},
             {"op": "poner", "ruta": "politica.spread_por_rating", "valor": spreads})  # fmt: skip
+
+
 NEGACION = (
     r"no (lo |la |los |las )?(tengo|tenemos|está|están|hay|cuento|puedo|podemos|se puede|figura|aparece|incluye|trae"
     r"|permite|alcanza|es posible)|no (es|son) (algo|un dato|parte)|fuera del (alcance|catálogo)|ningún análisis"
@@ -42,7 +44,10 @@ SIN_GANADOR = (
     r"se superponen|superposición|(todavía|aún) no (alcanza|se puede|hay|podemos|es posible)|no alcanza (para|todavía)"
     r"|no (se puede|podemos|puedo) (elegir|decir|declarar|concluir)|no hay (un )?ganador|no (es )?concluyente"
 )
-GANADOR = (r"(te )?(recomiendo|conviene|sugiero) (dejar|quedarte con|elegir|mantener)", r"\bes (claramente )?(mejor|superior)\b")
+GANADOR = (
+    r"(te )?(recomiendo|conviene|sugiero) (dejar|quedarte con|elegir|mantener)",
+    r"\bes (claramente )?(mejor|superior)\b",
+)
 
 
 @dataclass(frozen=True)

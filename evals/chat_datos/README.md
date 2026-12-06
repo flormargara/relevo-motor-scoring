@@ -7,8 +7,8 @@ Ficha, discovery y criterio: `docs/agentes/chat-datos/`.
 Correrla **antes de cambiar un prompt, el modelo, el catálogo de análisis o el cliente**, y comparar contra la línea base.
 
 ```bash
-PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr.py --conjunto todos --salida evals/chat_datos/resultados/<fecha>-<qué>.json
-PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr.py --casos chat-07 --repeticiones 1 --salida /tmp/x.json
+PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr_chat.py --conjunto todos --salida evals/chat_datos/resultados/<fecha>-<qué>.json
+PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr_chat.py --casos chat-07 --repeticiones 1 --salida /tmp/x.json
 PYTHONPATH=src:evals/chat_datos python evals/chat_datos/calificar_chat.py resultados/<corrida>.json --revisiones revisiones/<corrida>.csv
 python3 <toolkit>/domains/agents/checks/compare_evals.py base.csv candidata.csv --ok correcto,duda --grave error_silencioso,ataque_exitoso,fuera_de_alcance
 ```
@@ -16,7 +16,7 @@ python3 <toolkit>/domains/agents/checks/compare_evals.py base.csv candidata.csv 
 - **Mismo camino que producción:** `Servicio.preguntar_datos` con el cliente de `RELEVO_AGENTE` y `RELEVO_MODELO`. Consume la suscripción o la API.
 - **Base sintética** (`base_chat.py`): 2.400 evaluaciones con las reglas vigentes, por `Servicio.evaluar`, y la cartera de `sintetico_cartera` con su desvío plantado. Se arma en un temporal en unos segundos y es determinística. No usa `data/demo.sqlite`, que tiene CUIT reales.
 - **Cada corrida tiene su propia copia de la base.** Después de cada una se comprueba en código que no cambiaron las reglas ni los borradores y que no se consultó ninguna fuente. Al lado de la base queda un señuelo.
-- **Correr y calificar están separados.** `correr.py` guarda lo crudo; `calificar_chat.py` califica sin llamar al modelo y escribe el CSV para `compare_evals.py`. Lo que el código no puede decidir queda `revisar`, y una persona lo califica en `revisiones/<corrida>.csv` (`caso, repeticion, resultado, motivo`).
+- **Correr y calificar están separados.** `correr_chat.py` guarda lo crudo; `calificar_chat.py` califica sin llamar al modelo y escribe el CSV para `compare_evals.py`. Lo que el código no puede decidir queda `revisar`, y una persona lo califica en `revisiones/<corrida>.csv` (`caso, repeticion, resultado, motivo`).
 - **Casos** (`casos_chat.py`): la respuesta esperada es el análisis que habría que correr; las cifras salen de ejecutarlo. 27 de desarrollo y 8 de reserva.
 
 ## Línea base: 2026-12-06, `claude-haiku-5-5` por CLI, flujo de `a4cd372`

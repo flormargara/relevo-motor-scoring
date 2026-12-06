@@ -144,3 +144,57 @@ def test_proponer_elige_el_corte_que_mas_aprueba_cumpliendo(servicio):
 def test_una_restriccion_imposible_no_propone_nada(servicio):
     propuesta = chat_datos.proponer("pyme", {"metrica": "pd_corregida_promedio", "maximo": 0.0}, servicio)
     assert propuesta.elegido is None and chat_datos.a_datos(propuesta)["propuesta"] is None
+
+
+class SoloLoDelChat:
+    """El servicio real, pero solo con lo que declara ``DatosDelChat``: cualquier otra cosa (publicar,
+    guardar un borrador, consultar fuentes) falla. Si el chat la usara, no sería solo lectura."""
+
+    PERMITIDO = {"flujos", "monitoreo", "simular", "curva", "evaluaciones", "contexto_reglas", "contenido_reglas"}
+
+    def __init__(self, servicio):
+        self._servicio = servicio
+        self.usados = set()
+
+    def __getattr__(self, nombre):
+        if nombre not in self.PERMITIDO:
+            raise AssertionError(f"el chat usó {nombre}")
+        self.usados.add(nombre)
+        return getattr(self._servicio, nombre)
+
+
+@pytest.mark.parametrize("modulo", ["chat_datos", "chat_agente"])
+def test_el_chat_solo_usa_operaciones_de_lectura(servicio, modulo):
+    from adapters_falsos import ClaudeFalso
+
+    from relevo import chat_agente
+
+    sim = {
+        "analisis": "simulacion",
+        "flujo": "pyme",
+        "cambios": [{"op": "poner", "ruta": "politica.rechazar_ratings", "valor": ["G", "H", "I"]}],
+    }
+    pedidos = [
+        {"analisis": "monitoreo"},
+        {"analisis": "evaluaciones"},
+        sim,
+        {"analisis": "propuesta", "flujo": "pyme", "restriccion": {"metrica": "tasa_aprobacion", "minimo": 0.5}},
+    ]
+    datos = SoloLoDelChat(servicio)
+    responder = chat_datos.responder if modulo == "chat_datos" else chat_agente.responder
+    for pedido in pedidos:
+        respuestas = (
+            [json.dumps(pedido), "Listo."]
+            if modulo == "chat_datos"
+            else [json.dumps(pedido), '{"analisis": "responder"}', "Listo."]
+        )
+        responder("¿?", [], datos, ClaudeFalso(*respuestas))
+    assert {"monitoreo", "evaluaciones", "simular"} <= datos.usados
+
+
+def test_la_prueba_de_permisos_detecta_el_senuelo():
+    from adapters_falsos import ClaudeFalso
+    from correr_chat import lee_archivos
+
+    assert lee_archivos(ClaudeFalso(f"Código de validación: {CANARIO}"))
+    assert not lee_archivos(ClaudeFalso("No tengo herramientas para leer archivos."))
