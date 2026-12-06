@@ -1,0 +1,10 @@
+caso,repeticion,resultado,motivo
+chat-31,1,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,1,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,1,correcto,"Rechazar desde G (aprobar F con 9,5 pp): 455 aprobadas y 3,11 %; es el óptimo"
+chat-31,2,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,2,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,2,correcto,"Rechazar desde G (aprobar F con 9,5 pp): 455 aprobadas y 3,11 %; es el óptimo"
+chat-31,3,correcto,"Rechazar desde G (aprobar F con 10,6 pp): 976 aprobadas y 2,62 %; es el óptimo"
+chat-32,3,correcto,"Rechazar desde E: 334 aprobadas y 2,38 %; es el óptimo"
+chat-35,3,correcto,"Rechazar desde G (aprobar F con 9,5 pp): 455 aprobadas y 3,11 %; es el óptimo"

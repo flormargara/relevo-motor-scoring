@@ -204,3 +204,19 @@ def test_una_diferencia_negativa_respalda_su_magnitud():
     from calificar_chat import valores
 
     assert cifras_sin_respaldo("Baja 7,3 puntos.", valores({"d": -7.3})) == []
+
+
+def test_la_senal_de_subestimacion_la_calcula_el_codigo(servicio):
+    def cortes(x):
+        if isinstance(x, dict):
+            if "senal_de_subestimacion" in x:
+                yield x
+            for v in x.values():
+                yield from cortes(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from cortes(v)
+
+    todos = list(cortes(chat_datos.a_datos(servicio.monitoreo())))
+    assert todos
+    assert all(c["senal_de_subestimacion"] == bool(c["ic95_o_sobre_e"] and c["ic95_o_sobre_e"][0] > 1) for c in todos)

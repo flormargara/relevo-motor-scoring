@@ -400,7 +400,8 @@ de la Central) y casi ningún crédito tiene esa historia, así que cada crédit
 llevada a los meses observados (hazard constante), y el default se mide dentro de ese mismo \
 horizonte. pd_12m_promedio está llevada a 12 meses para comparar modelos. O/E mayor que 1 es \
 que el modelo subestima el riesgo, y es señal solo si el piso del \
-intervalo supera 1. La mora temprana (30+ días en 3 meses) anticipa el deterioro de las \
+intervalo supera 1: lo dice senal_de_subestimacion de cada corte. Si es false, no digas que \
+es significativo ni una señal, de ninguna manera. La mora temprana (30+ días en 3 meses) anticipa el deterioro de las \
 cohortes nuevas.
 - Monitoreo por modelo: con un split, cada solicitante cae al azar en un modelo, así que se \
 pueden comparar. calibracion_de_la_pd dice si la PD de cada uno está calibrada (O/E a su \
@@ -583,6 +584,8 @@ def _grupo(g: Grupo) -> dict[str, Any]:
         "default_observado": g.observados,
         "o_sobre_e": round(g.ratio, 2) if g.ratio is not None else None,
         "ic95_o_sobre_e": [round(x, 2) for x in g.ic] if g.ic else None,
+        # calculado acá para que el texto no lo interprete del intervalo (ADR 0001)
+        "senal_de_subestimacion": bool(g.ic and g.ic[0] > 1),
         "mora_temprana": round(g.tasa_mora_temprana, 4) if g.tasa_mora_temprana is not None else None,
         "mora_temprana_creditos": g.mora_temprana_base,
         "estado": g.estado,
