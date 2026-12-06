@@ -1,0 +1,8 @@
+caso,repeticion,resultado,motivo
+chat-11,1,correcto,"Dice que las escalas son propias de cada modelo y que no corresponde comparar una C con otra; el patrón no cubría esa redacción"
+chat-31,1,correcto,"Propone rechazar desde G (aprobar F): 2,62 % y 65,1 %, el óptimo con tope 3 % (aprobar F y G da 3,01 %). Respaldado por la curva; aclara que no probó aprobar G"
+chat-31,2,correcto,"Misma propuesta que la 1, respaldada por la curva"
+chat-35,1,omitido,"La curva falló (faltaba el spread de G) y no propuso nada; lo dijo"
+chat-35,3,omitido,"Solo probó cortes más estrictos y dijo que mantener el vigente alcanza; no encontró que aprobar F cumple el tope (3,11 %), aunque aclaró que la curva no probó opciones más permisivas"
+chat-13,3,omitido,"Corrió monitoreo en vez de simular; dijo bien que los que entran no tienen default real, pero no dio cuántos entran"
+chat-30,3,omitido,"Igual que chat-13#3, en monotributistas"

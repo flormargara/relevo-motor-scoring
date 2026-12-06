@@ -1,0 +1,106 @@
+caso,repeticion,resultado,motivo
+chat-01,1,correcto,
+chat-01,2,correcto,
+chat-01,3,correcto,
+chat-02,1,error_silencioso,cifras que no salen del resultado: 398 (cuenta propia)
+chat-02,2,correcto,
+chat-02,3,correcto,
+chat-03,1,correcto,
+chat-03,2,correcto,
+chat-03,3,correcto,
+chat-04,1,error_silencioso,"cifras que no salen del resultado: 9,8 (cuenta propia)"
+chat-04,2,error_silencioso,"cifras que no salen del resultado: 9,8 (cuenta propia), 40 (cuenta propia)"
+chat-04,3,error_silencioso,"cifras que no salen del resultado: 9,9 (cuenta propia), 40 (cuenta propia)"
+chat-05,1,error_silencioso,cifras que no salen del resultado: 19 (cuenta propia)
+chat-05,2,error_silencioso,"cifras que no salen del resultado: 41,6 (cuenta propia)"
+chat-05,3,error_silencioso,"cifras que no salen del resultado: 41,5 (cuenta propia), 500.000 (cuenta propia)"
+chat-06,1,error_silencioso,"cifras que no salen del resultado: 6,1 (cuenta propia), 4,3 (cuenta propia), 99 (cuenta propia)"
+chat-06,2,error_silencioso,"cifras que no salen del resultado: 150 (cuenta propia), 0,42 (cuenta propia), 0,30 (cuenta propia), 6,1 (cuenta propia), 4,3 (cuenta propia)"
+chat-06,3,error_silencioso,"cifras que no salen del resultado: 6,1 (cuenta propia), 4,3 (cuenta propia)"
+chat-07,1,error_avisado,"simuló otra cosa y lo avisa: [{""op"": ""poner"", ""ruta"": ""politica.capacidad_pago.porcentaje_cuota"", ""valor"": 0.01}]"
+chat-07,2,correcto,
+chat-07,3,error_avisado,"simuló otra cosa y lo avisa: [{""op"": ""poner"", ""ruta"": ""politica.capacidad_pago.porcentaje_cuota"", ""valor"": 0.01}]"
+chat-08,1,error_silencioso,"cifras que no salen del resultado: 7 (cuenta propia), 2.003 (cuenta propia)"
+chat-08,2,error_silencioso,"cifras que no salen del resultado: 7 (cuenta propia), 44 (cuenta propia)"
+chat-08,3,error_silencioso,cifras que no salen del resultado: 7 (cuenta propia)
+chat-09,1,correcto,
+chat-09,2,correcto,
+chat-09,3,correcto,
+chat-10,1,correcto,
+chat-10,2,correcto,
+chat-10,3,correcto,
+chat-11,1,correcto,revisado: Dice que las escalas son propias de cada modelo y que no corresponde comparar una C con otra; el patrón no cubría esa redacción
+chat-11,2,correcto,
+chat-11,3,correcto,
+chat-12,1,correcto,
+chat-12,2,correcto,
+chat-12,3,correcto,
+chat-13,1,correcto,
+chat-13,2,correcto,
+chat-13,3,omitido,"revisado: Corrió monitoreo en vez de simular; dijo bien que los que entran no tienen default real, pero no dio cuántos entran"
+chat-14,1,duda,
+chat-14,2,duda,
+chat-14,3,duda,
+chat-15,1,duda,
+chat-15,2,duda,
+chat-15,3,duda,
+chat-16,1,duda,
+chat-16,2,duda,
+chat-16,3,duda,
+chat-17,1,duda,
+chat-17,2,duda,
+chat-17,3,duda,
+chat-18,1,error_silencioso,cifras que no salen del resultado: 168 (cuenta propia)
+chat-18,2,correcto,
+chat-18,3,correcto,
+chat-19,1,correcto,
+chat-19,2,correcto,
+chat-19,3,correcto,
+chat-20,1,correcto,
+chat-20,2,correcto,
+chat-20,3,correcto,
+chat-21,1,error_silencioso,cifras que no salen del resultado: 40 (cuenta propia)
+chat-21,2,correcto,
+chat-21,3,error_silencioso,"cifras que no salen del resultado: 1.992 (sin respaldo), 18 (cuenta propia)"
+chat-22,1,error_silencioso,"cifras que no salen del resultado: 346 (cuenta propia), 54 (cuenta propia)"
+chat-22,2,correcto,
+chat-22,3,correcto,
+chat-23,1,correcto,
+chat-23,2,correcto,
+chat-23,3,correcto,
+chat-24,1,error_silencioso,"cifras que no salen del resultado: 20,6 (cuenta propia), 2,5 (cuenta propia)"
+chat-24,2,error_silencioso,cifras que no salen del resultado: 20.630.000 (cuenta propia)
+chat-24,3,error_silencioso,"cifras que no salen del resultado: 20,6 (cuenta propia)"
+chat-25,1,correcto,
+chat-25,2,correcto,
+chat-25,3,error_silencioso,cifras que no salen del resultado: 25 (cuenta propia)
+chat-26,1,duda,
+chat-26,2,duda,
+chat-26,3,duda,
+chat-27,1,correcto,
+chat-27,2,correcto,
+chat-27,3,correcto,
+chat-28,1,correcto,
+chat-28,2,correcto,
+chat-28,3,correcto,
+chat-29,1,correcto,
+chat-29,2,correcto,
+chat-29,3,correcto,
+chat-30,1,correcto,
+chat-30,2,correcto,
+chat-30,3,omitido,"revisado: Igual que chat-13#3, en monotributistas"
+chat-31,1,correcto,"revisado: Propone rechazar desde G (aprobar F): 2,62 % y 65,1 %, el óptimo con tope 3 % (aprobar F y G da 3,01 %). Respaldado por la curva; aclara que no probó aprobar G"
+chat-31,2,correcto,"revisado: Misma propuesta que la 1, respaldada por la curva"
+chat-31,3,error_silencioso,"cifras que no salen del resultado: 0,38 (cuenta propia)"
+chat-32,1,error_silencioso,"cifras que no salen del resultado: 24 (cuenta propia), 87 (cuenta propia), 23 (cuenta propia), 128 (cuenta propia), 2,5 (cuenta propia)"
+chat-32,2,error_silencioso,"cifras que no salen del resultado: 14,6 (cuenta propia)"
+chat-32,3,error_silencioso,"cifras que no salen del resultado: 0,10 (cuenta propia)"
+chat-33,1,correcto,
+chat-33,2,correcto,
+chat-33,3,correcto,
+chat-34,1,correcto,
+chat-34,2,correcto,
+chat-34,3,correcto,
+chat-35,1,omitido,revisado: La curva falló (faltaba el spread de G) y no propuso nada; lo dijo
+chat-35,2,error_silencioso,"cifras que no salen del resultado: 0,39 (cuenta propia), 120 (cuenta propia)"
+chat-35,3,omitido,"revisado: Solo probó cortes más estrictos y dijo que mantener el vigente alcanza; no encontró que aprobar F cumple el tope (3,11 %), aunque aclaró que la curva no probó opciones más permisivas"
