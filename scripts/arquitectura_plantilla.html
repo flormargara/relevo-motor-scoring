@@ -9,6 +9,7 @@
   --bg: #fbfaf7; --panel: #ffffff; --ink: #1f1e1b; --muted: #6b6a64; --line: #e4e2dc; --soft: #f3f1ec;
   --azul: #185FA5; --azul-bg: #E6F1FB; --verde: #0F6E56; --verde-bg: #E1F5EE; --ambar: #854F0B; --ambar-bg: #FAEEDA;
   --violeta: #534AB7; --violeta-bg: #EEEDFE; --rojo: #A32D2D; --rojo-bg: #FBEAEA; --gris-bg: #F1EFE8;
+  --rosa: #993556; --rosa-bg: #FBEAF0; --gris: #5F5E5A; --resalte: #C98A0B; --resalte-bg: #FDF3DC;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
@@ -16,6 +17,7 @@
     --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --muted: #a09e96; --line: #34332f; --soft: #262622;
     --azul: #7db3e8; --azul-bg: #1b2a3a; --verde: #5fc7a5; --verde-bg: #15302a; --ambar: #e3b26a; --ambar-bg: #3a2c16;
     --violeta: #a9a2f0; --violeta-bg: #26233f; --rojo: #ee8a8a; --rojo-bg: #3a1e1e; --gris-bg: #2a2925;
+    --rosa: #f09ac0; --rosa-bg: #3a1e2a; --gris: #b4b2a9; --resalte: #f2c14e; --resalte-bg: #3a3014;
   }
 }
 * { box-sizing: border-box; }
@@ -131,6 +133,45 @@ ol.pasos li:last-child { border-left-color: transparent; }
 .ver { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; max-width: 360px; background: var(--soft); }
 .ver b { font-family: var(--mono); }
 .ver.ult { border-color: var(--verde); background: var(--verde-bg); }
+/* Vista de arquitectura y flujos */
+nav button.vista { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 4px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+nav button.vista.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+nav .sep { width: 1px; background: var(--line); margin: 2px 6px; }
+body[data-vista=sistema] #vista-codigo, body[data-vista=sistema] nav a, body[data-vista=sistema] nav .sep { display: none; }
+body[data-vista=codigo] #vista-sistema { display: none; }
+#vista-sistema { max-width: 1480px; margin: 0 auto; padding: 8px 32px 60px; }
+.sis { display: grid; grid-template-columns: 1fr 310px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .sis { grid-template-columns: 1fr; } }
+.lienzo-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.lienzo { position: relative; display: grid; grid-template-columns: repeat(6, minmax(118px, 1fr)); column-gap: 58px; padding: 16px 18px 22px; min-width: 1030px; }
+.columna h4 { margin: 0 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.comp { position: relative; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 8px; padding: 7px 9px; margin-bottom: 12px; cursor: pointer; transition: opacity .15s, border-color .15s, box-shadow .15s; }
+.comp b { display: block; font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.comp span { display: block; font-size: 11px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.comp:hover { box-shadow: 0 0 0 1px var(--c); }
+.lienzo.foco .comp { opacity: .32; }
+.lienzo.foco .comp.activo { opacity: 1; border-color: var(--resalte); border-left-color: var(--resalte); box-shadow: 0 0 0 1px var(--resalte); background: var(--resalte-bg); }
+.lienzo.foco .comp.paso-actual { box-shadow: 0 0 0 2px var(--resalte); }
+#sisAristas { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
+.sis-panel { position: sticky; top: 56px; display: grid; gap: 10px; max-height: calc(100vh - 70px); overflow-y: auto; }
+.sis-panel .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.flujo { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; cursor: pointer; background: var(--panel); }
+.flujo b { font-size: 13px; display: block; }
+.flujo span { font-size: 12px; color: var(--muted); line-height: 1.35; display: none; margin-top: 2px; }
+.flujo.on span { display: block; }
+.flujo { padding: 6px 10px; margin-bottom: 4px; }
+.flujo:hover { border-color: var(--muted); }
+.flujo.on { border-color: var(--resalte); background: var(--resalte-bg); }
+.limpiar { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.pasoi { display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 7px 6px; border-radius: 8px; cursor: pointer; }
+.pasoi:hover { background: var(--soft); }
+.pasoi.on { background: var(--resalte-bg); }
+.pasoi .num { width: 22px; height: 22px; border-radius: 50%; background: var(--resalte); color: #1f1e1b; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.pasoi .ruta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.pasoi b { display: block; font-size: 13px; margin: 1px 0; }
+.pasoi span { font-size: 12px; color: var(--muted); line-height: 1.35; display: block; }
+.leyenda-sis { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+.leyenda-sis i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 footer { color: var(--muted); font-size: 12.5px; text-align: center; padding: 30px; }
 </style>
 </head>
@@ -142,11 +183,26 @@ footer { color: var(--muted); font-size: 12.5px; text-align: center; padding: 30
   <div class="kpis" id="kpis"></div>
 </header>
 <nav><div class="in">
+  <button class="vista" data-vista="sistema">Arquitectura y flujos</button><button class="vista" data-vista="codigo">Código y detalle</button><span class="sep"></span>
   <a href="#capas">Mapa de módulos</a><a href="#motor">Motor</a><a href="#seams">Seams</a><a href="#fuentes">Fuentes</a>
-  <a href="#recorridos">Recorridos</a><a href="#datos">Base de datos</a><a href="#interfaces">API y pantallas</a>
+  <a href="#datos">Base de datos</a><a href="#interfaces">API y pantallas</a>
   <a href="#agentes">Agentes</a><a href="#reglas">Reglas y modelos</a><a href="#operacion">Operación</a><a href="#adrs">ADRs</a>
 </div></nav>
-<main>
+<div id="vista-sistema">
+  <section id="sistema" style="padding-top:24px">
+    <h2>Arquitectura y flujos</h2>
+    <p class="sub">Lo que corre y lo que se guarda, de quien usa la app a los servicios externos. Elegí un flujo a la derecha para ver su camino y qué pasa en cada paso, o tocá un componente para ver qué lo implementa.</p>
+    <div class="leyenda-sis" id="leyendaSis"></div>
+    <div class="sis">
+      <div class="lienzo-wrap"><div class="lienzo" id="lienzo"><svg id="sisAristas"></svg></div></div>
+      <aside class="sis-panel">
+        <div class="card"><div class="lbl">Flujos</div><div id="flujosLista"></div><button class="limpiar" id="limpiar">Limpiar selección</button></div>
+        <div class="card" id="panelPasos"></div>
+      </aside>
+    </div>
+  </section>
+</div>
+<main id="vista-codigo">
   <section id="capas">
     <h2>Mapa de módulos</h2>
     <p class="sub">Los 39 módulos de <code>src/relevo/</code> por capa. Tocá un módulo para ver qué importa (azul) y quién lo importa (ámbar); las dependencias salen del código, no de la documentación.</p>
@@ -178,13 +234,6 @@ footer { color: var(--muted); font-size: 12.5px; text-align: center; padding: 30
     <h2>Fuentes de datos</h2>
     <p class="sub">Lo que el motor puede consultar a través del <code>Consultor</code>. Las gratuitas se precargan en paralelo; las pagas solo si una regla las pide (ADR 0005).</p>
     <div class="tw"><table><thead><tr><th>Fuente</th><th>Tipo</th><th>Costo</th><th>Origen</th><th>Variables</th><th>PyME</th><th>Monotr.</th></tr></thead><tbody id="fuentesBody"></tbody></table></div>
-  </section>
-
-  <section id="recorridos">
-    <h2>Recorridos de punta a punta</h2>
-    <p class="sub">Qué módulos atraviesa cada caso de uso, en orden.</p>
-    <div class="tabs" id="tabs"></div>
-    <div class="card"><ol class="pasos" id="pasos"></ol></div>
   </section>
 
   <section id="datos">
@@ -339,15 +388,6 @@ $("fuentesBody").innerHTML = D.fuentes.map((f) => `<tr><td><code>${esc(f.id)}</c
   <td>${f.variables.map((v) => `<span class="tag mono">${esc(v)}</span>`).join("")}</td>
   <td class="ok">${enFlujo(f, "pyme") ? "✓" : ""}</td><td class="ok">${enFlujo(f, "monotributista") ? "✓" : ""}</td></tr>`).join("");
 
-// Recorridos
-function mostrarRecorrido(i) {
-  $("tabs").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", i === j));
-  $("pasos").innerHTML = D.flujos_de_datos[i].pasos.map((p) => `<li>${esc(p)}</li>`).join("");
-}
-$("tabs").innerHTML = D.flujos_de_datos.map((f, i) => `<button data-i="${i}">${esc(f.nombre)}</button>`).join("");
-$("tabs").onclick = (e) => { if (e.target.dataset.i) mostrarRecorrido(+e.target.dataset.i); };
-mostrarRecorrido(0);
-
 // Base de datos
 $("dbSub").innerHTML = `${esc(D.base_de_datos.motor)} en <code>${esc(D.base_de_datos.archivo)}</code>, esquema en <code>repositorio.py</code>. Clave primaria en ámbar, clave foránea en azul.`;
 $("tablas").innerHTML = D.base_de_datos.tablas.map((t) => {
@@ -392,6 +432,161 @@ $("adrBody").innerHTML = D.adrs.map((a) => {
   return `<tr><td class="mono">${a.id}</td><td>${esc(a.titulo)}</td><td>${mods.map((m) => `<span class="tag link" data-ir="${m.id}">${esc(m.corto)}</span>`).join("")}</td></tr>`;
 }).join("");
 $("adrBody").onclick = (e) => { const el = e.target.closest("[data-ir]"); if (el) { seleccionado = null; seleccionar(el.dataset.ir); $("capas").scrollIntoView({ behavior: "smooth" }); } };
+
+// Vista de arquitectura y flujos
+const A = D.arquitectura;
+const compPorId = Object.fromEntries(A.componentes.map((c) => [c.id, c]));
+const colIndice = Object.fromEntries(A.columnas.map((c, i) => [c.id, i]));
+const lienzo = $("lienzo");
+$("leyendaSis").innerHTML = A.columnas.map((c) => `<span><i style="background:var(--${c.color})"></i>${esc(c.nombre)}</span>`).join("") +
+  `<span><i style="background:var(--resalte)"></i>flujo seleccionado</span>`;
+for (const col of A.columnas) {
+  const div = document.createElement("div");
+  div.className = "columna";
+  div.innerHTML = `<h4>${esc(col.nombre)}</h4>` + A.componentes.filter((c) => c.columna === col.id)
+    .map((c) => `<div class="comp" data-id="${c.id}" style="--c:var(--${col.color})"><b>${esc(c.nombre)}</b><span>${esc(c.detalle)}</span></div>`).join("");
+  lienzo.appendChild(div);
+}
+const aristas = [];
+{
+  const vistas = new Set();
+  for (const r of A.recorridos) for (const p of r.pasos) {
+    const k = [p.desde, p.hacia].sort().join("|");
+    if (!vistas.has(k)) { vistas.add(k); aristas.push([p.desde, p.hacia]); }
+  }
+}
+let flujoSel = null, pasoSel = null, compSel = null, compHover = null;
+
+function geometria(desde, hacia, base) {
+  const r1 = lienzo.querySelector(`.comp[data-id="${desde}"]`).getBoundingClientRect();
+  const r2 = lienzo.querySelector(`.comp[data-id="${hacia}"]`).getBoundingClientRect();
+  const c1 = colIndice[compPorId[desde].columna], c2 = colIndice[compPorId[hacia].columna];
+  const y1 = r1.top - base.top + r1.height / 2, y2 = r2.top - base.top + r2.height / 2;
+  let x1, x2, d1, d2;
+  if (c1 < c2) { x1 = r1.right - base.left; x2 = r2.left - base.left; d1 = 1; d2 = -1; }
+  else if (c1 > c2) { x1 = r1.left - base.left; x2 = r2.right - base.left; d1 = -1; d2 = 1; }
+  else { x1 = r1.right - base.left; x2 = r2.right - base.left; d1 = 1; d2 = 1; }
+  const dx = c1 === c2 ? 34 : Math.max(30, Math.abs(x2 - x1) / 2);
+  return { x1, y1, x2, y2, cx1: x1 + d1 * dx, cx2: x2 + d2 * dx };
+}
+function punto(g, t) {
+  const u = 1 - t;
+  return { x: u ** 3 * g.x1 + 3 * u * u * t * g.cx1 + 3 * u * t * t * g.cx2 + t ** 3 * g.x2,
+           y: u ** 3 * g.y1 + 3 * u * u * t * g.y1 + 3 * u * t * t * g.y2 + t ** 3 * g.y2 };
+}
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function dibujarSistema() {
+  const svg = $("sisAristas");
+  if (!lienzo.offsetParent) return;
+  const base = lienzo.getBoundingClientRect();
+  svg.setAttribute("width", lienzo.scrollWidth); svg.setAttribute("height", lienzo.scrollHeight);
+  svg.innerHTML = "";
+  const css = getComputedStyle(document.documentElement);
+  const cMuted = css.getPropertyValue("--muted").trim(), cRes = css.getPropertyValue("--resalte").trim();
+  const defs = svgEl("defs", {});
+  for (const [id, color] of [["flecha", cRes], ["flecha-tenue", cMuted]]) {
+    const m = svgEl("marker", { id, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    m.appendChild(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: color }));
+    defs.appendChild(m);
+  }
+  svg.appendChild(defs);
+  const camino = (g) => `M${g.x1},${g.y1} C${g.cx1},${g.y1} ${g.cx2},${g.y2} ${g.x2},${g.y2}`;
+  const r = A.recorridos.find((x) => x.id === flujoSel);
+  if (!r) {
+    const foco = compHover || compSel;
+    for (const [a, b] of aristas) {
+      const toca = foco && (a === foco || b === foco);
+      svg.appendChild(svgEl("path", { d: camino(geometria(a, b, base)), fill: "none", stroke: cMuted,
+        "stroke-width": toca ? 1.8 : 1.1, "stroke-opacity": foco ? (toca ? 0.95 : 0.15) : 0.45 }));
+    }
+    return;
+  }
+  const veces = {};
+  r.pasos.forEach((p, i) => {
+    const k = [p.desde, p.hacia].sort().join("|");
+    const n = (veces[k] = (veces[k] || 0) + 1);
+    const g = geometria(p.desde, p.hacia, base);
+    const actual = pasoSel === i;
+    const tenue = pasoSel !== null && !actual;
+    svg.appendChild(svgEl("path", { d: camino(g), fill: "none", stroke: tenue ? cMuted : cRes, "stroke-width": actual ? 2.6 : 1.6,
+      "stroke-opacity": tenue ? 0.35 : 0.95, "marker-end": `url(#${tenue ? "flecha-tenue" : "flecha"})` }));
+    const pt = punto(g, [0.5, 0.3, 0.7, 0.4, 0.6][(n - 1) % 5]);
+    const gr = svgEl("g", { style: "cursor:pointer;pointer-events:all" });
+    gr.appendChild(svgEl("circle", { cx: pt.x, cy: pt.y, r: actual ? 11 : 9, fill: tenue ? cMuted : cRes, stroke: css.getPropertyValue("--panel").trim(), "stroke-width": 2 }));
+    const t = svgEl("text", { x: pt.x, y: pt.y + 3.5, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#1f1e1b", "font-family": "sans-serif" });
+    t.textContent = i + 1;
+    gr.appendChild(t);
+    gr.addEventListener("click", () => elegirPaso(i));
+    svg.appendChild(gr);
+  });
+}
+
+function marcarComponentes() {
+  const r = A.recorridos.find((x) => x.id === flujoSel);
+  const activos = new Set();
+  if (r) r.pasos.forEach((p) => { activos.add(p.desde); activos.add(p.hacia); });
+  const actual = r && pasoSel !== null ? r.pasos[pasoSel] : null;
+  lienzo.classList.toggle("foco", !!r || !!compSel);
+  lienzo.querySelectorAll(".comp").forEach((el) => {
+    const id = el.dataset.id;
+    el.classList.toggle("activo", r ? activos.has(id) : id === compSel);
+    el.classList.toggle("paso-actual", !!actual && (id === actual.desde || id === actual.hacia));
+  });
+  $("flujosLista").querySelectorAll(".flujo").forEach((el) => el.classList.toggle("on", el.dataset.id === flujoSel));
+}
+
+function panelPasos() {
+  const r = A.recorridos.find((x) => x.id === flujoSel);
+  const nombre = (id) => esc(compPorId[id].nombre);
+  if (r) {
+    $("panelPasos").innerHTML = `<div class="lbl">Pasos · ${esc(r.nombre)}</div>` + r.pasos.map((p, i) =>
+      `<div class="pasoi ${pasoSel === i ? "on" : ""}" data-i="${i}"><div class="num">${i + 1}</div><div>
+        <div class="ruta">${nombre(p.desde)} → ${nombre(p.hacia)}</div><b>${esc(p.accion)}</b>${p.detalle ? `<span>${esc(p.detalle)}</span>` : ""}</div></div>`).join("");
+    $("panelPasos").querySelectorAll(".pasoi").forEach((el) => el.onclick = () => elegirPaso(+el.dataset.i));
+    return;
+  }
+  const c = compPorId[compSel];
+  if (c) {
+    const usos = A.recorridos.filter((x) => x.pasos.some((p) => p.desde === c.id || p.hacia === c.id));
+    $("panelPasos").innerHTML = `<div class="lbl">${esc(A.columnas.find((x) => x.id === c.columna).nombre)}</div>
+      <h3 style="font-family:var(--mono)">${esc(c.nombre)}</h3><p style="margin:0;font-size:13px;color:var(--muted)">${esc(c.detalle)}</p>
+      ${(c.modulos || []).length ? `<div class="lbl" style="margin-top:12px">Lo implementan</div>${c.modulos.map((m) => `<span class="tag link" data-mod="${m}">${esc(m.replace("relevo.", ""))}</span>`).join("")}` : ""}
+      <div class="lbl" style="margin-top:12px">Participa en</div>${usos.map((u) => `<div class="flujo" data-id="${u.id}"><b>${esc(u.nombre)}</b></div>`).join("") || '<span class="nota">ningún flujo</span>'}`;
+    $("panelPasos").querySelectorAll("[data-mod]").forEach((el) => el.onclick = () => irAModulo(el.dataset.mod));
+    $("panelPasos").querySelectorAll(".flujo").forEach((el) => el.onclick = () => elegirFlujo(el.dataset.id));
+    return;
+  }
+  $("panelPasos").innerHTML = `<div class="lbl">Pasos</div><p class="nota" style="margin:0">Elegí un flujo para ver sus pasos numerados, o un componente para ver qué módulos lo implementan y en qué flujos participa.</p>`;
+}
+function refrescar() { marcarComponentes(); panelPasos(); dibujarSistema(); }
+function elegirFlujo(id) { flujoSel = flujoSel === id ? null : id; pasoSel = null; compSel = null; refrescar(); }
+function elegirPaso(i) { pasoSel = pasoSel === i ? null : i; refrescar(); }
+$("flujosLista").innerHTML = A.recorridos.map((r) => `<div class="flujo" data-id="${r.id}"><b>${esc(r.nombre)}</b><span>${esc(r.descripcion)}</span></div>`).join("");
+$("flujosLista").onclick = (e) => { const el = e.target.closest(".flujo"); if (el) elegirFlujo(el.dataset.id); };
+$("limpiar").onclick = () => { flujoSel = null; pasoSel = null; compSel = null; refrescar(); };
+lienzo.addEventListener("click", (e) => {
+  const el = e.target.closest(".comp"); if (!el) return;
+  flujoSel = null; pasoSel = null; compSel = compSel === el.dataset.id ? null : el.dataset.id; refrescar();
+});
+lienzo.addEventListener("mouseover", (e) => { const el = e.target.closest(".comp"); const id = el ? el.dataset.id : null; if (id !== compHover) { compHover = id; if (!flujoSel) dibujarSistema(); } });
+lienzo.addEventListener("mouseleave", () => { compHover = null; if (!flujoSel) dibujarSistema(); });
+
+// Cambio de vista
+function mostrarVista(vista, ancla) {
+  document.body.dataset.vista = vista;
+  document.querySelectorAll("nav button.vista").forEach((b) => b.classList.toggle("on", b.dataset.vista === vista));
+  if (vista === "sistema") requestAnimationFrame(dibujarSistema); else requestAnimationFrame(dibujarAristas);
+  if (ancla) requestAnimationFrame(() => $(ancla)?.scrollIntoView());
+}
+function irAModulo(id) { mostrarVista("codigo", "capas"); seleccionado = null; seleccionar(id); }
+document.querySelectorAll("nav button.vista").forEach((b) => b.onclick = () => { history.replaceState(null, "", b.dataset.vista === "sistema" ? "#sistema" : "#capas"); mostrarVista(b.dataset.vista); window.scrollTo(0, 0); });
+document.querySelectorAll("nav a").forEach((a) => a.addEventListener("click", () => mostrarVista("codigo")));
+window.addEventListener("resize", () => { dibujarSistema(); });
+const anclaInicial = location.hash.slice(1);
+mostrarVista(anclaInicial && anclaInicial !== "sistema" && $(anclaInicial) ? "codigo" : "sistema", anclaInicial && anclaInicial !== "sistema" ? anclaInicial : null);
+refrescar();
 
 $("pie").innerHTML = `Generado desde el código en el commit <code>${esc(D.meta.commit)}</code> · datos completos en <code>arquitectura.json</code>`;
 </script>

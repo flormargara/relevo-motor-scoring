@@ -2,7 +2,7 @@
   "meta": {
     "nombre": "Relevo AI — Motor de decisión de riesgo",
     "descripcion": "Motor de decisión de crédito para PyMEs y monotributistas: inputs → killers → probabilidad de default → política → veredicto. Los agentes de IA leen documentos y explican; nunca deciden.",
-    "commit": "a4cd372",
+    "commit": "7b7c4cb",
     "stack": [
       "Python 3.12",
       "FastAPI + Jinja",
@@ -1925,54 +1925,702 @@
       "garantias": "El agente nunca hace cuentas ni publica reglas: a lo sumo propone un borrador."
     }
   ],
-  "flujos_de_datos": [
-    {
-      "nombre": "Alta y evaluación",
-      "pasos": [
-        "paginas POST /solicitudes o api POST /api/v1/evaluaciones",
-        "servicio.alta: valida CUIT, exige consentimiento si es persona humana, guarda la solicitud",
-        "lectura_documentos.extraer_documento (agente documental vía ClienteClaude) → tabla documentos",
-        "servicio.evaluar: versiones_reglas.reglas(flujo de originación) + ConsultorReal(adapters, AlmacenSqlite)",
-        "ConsultorReal precarga gratuitas en paralelo; las pagas solo si una regla las pide",
-        "motor.evaluar: killers → derivaciones → scorecard/modelo → política → veredicto + traza",
-        "repositorio guarda evaluación + snapshots (crudo + resultado) → reproducible"
-      ]
-    },
-    {
-      "nombre": "Informe y chat del caso",
-      "pasos": [
-        "Botón en la pantalla del caso → servicio",
-        "chat.redactar_informe / chat.responder con la evaluación como JSON",
-        "repositorio guarda informe o turnos de chat atados a la evaluación"
-      ]
-    },
-    {
-      "nombre": "Chat with your data",
-      "pasos": [
-        "POST /chat/preguntar → chat_datos.responder",
-        "Interpretar: el agente devuelve un Plan JSON de un catálogo cerrado",
-        "Ejecutar: monitoreo.calcular / simulador.simular / simulador.curva / resumen (determinístico)",
-        "Explicar: el agente explica el resultado; la pantalla dibuja tablas desde los datos",
-        "Opcional: POST /chat/borrador guarda los cambios propuestos como borrador de reglas"
-      ]
-    },
-    {
-      "nombre": "Edición y publicación de reglas",
-      "pasos": [
-        "Backoffice /reglas: editar borrador (PUT), validar condiciones contra el catálogo",
-        "POST /reglas/{flujo}/cambios → diff_reglas.diferencias contra la vigente",
-        "POST /reglas/{flujo}/publicar → versiones_reglas.publicar (bloqueo optimista sobre base) → vN+1 vigente"
-      ]
-    },
-    {
-      "nombre": "Monitoreo",
-      "pasos": [
-        "repositorio: otorgadas (APROBADO, o DERIVAR resuelta 'aprobar', con oferta)",
-        "FuenteDeCartera (CarteraEnArchivos) por id de solicitud",
-        "monitoreo.calcular: PD esperada al horizonte vs. default observado, mora temprana, alertas"
-      ]
-    }
-  ],
+  "arquitectura": {
+    "columnas": [
+      {
+        "id": "actores",
+        "nombre": "Actores",
+        "color": "rosa"
+      },
+      {
+        "id": "interfaces",
+        "nombre": "Interfaces",
+        "color": "azul"
+      },
+      {
+        "id": "aplicacion",
+        "nombre": "Aplicación",
+        "color": "violeta"
+      },
+      {
+        "id": "nucleo",
+        "nombre": "Motor y agentes",
+        "color": "ambar"
+      },
+      {
+        "id": "datos",
+        "nombre": "Datos locales",
+        "color": "verde"
+      },
+      {
+        "id": "externos",
+        "nombre": "Servicios externos",
+        "color": "gris"
+      }
+    ],
+    "componentes": [
+      {
+        "id": "analista",
+        "columna": "actores",
+        "nombre": "Analista de riesgo",
+        "detalle": "da de alta, revisa casos, resuelve derivados, pregunta"
+      },
+      {
+        "id": "politica",
+        "columna": "actores",
+        "nombre": "Responsable de política",
+        "detalle": "edita y publica las reglas de cada flujo"
+      },
+      {
+        "id": "sistema_entidad",
+        "columna": "actores",
+        "nombre": "Sistema de la entidad",
+        "detalle": "integra el motor por API (originación propia)"
+      },
+      {
+        "id": "equipo_datos",
+        "columna": "actores",
+        "nombre": "Equipo de datos",
+        "detalle": "arma snapshots y sincroniza data/"
+      },
+      {
+        "id": "pantallas",
+        "columna": "interfaces",
+        "nombre": "Histórico · Nueva · Caso",
+        "detalle": "Jinja · /, /nueva, /solicitudes/{id}",
+        "modulos": [
+          "relevo.paginas",
+          "relevo.presentacion"
+        ]
+      },
+      {
+        "id": "chat_ui",
+        "columna": "interfaces",
+        "nombre": "Chat with your data · Monitoreo",
+        "detalle": "/chat, /monitoreo",
+        "modulos": [
+          "relevo.paginas"
+        ]
+      },
+      {
+        "id": "backoffice",
+        "columna": "interfaces",
+        "nombre": "Backoffice de reglas",
+        "detalle": "/reglas, historial, borrador, publicar",
+        "modulos": [
+          "relevo.paginas"
+        ]
+      },
+      {
+        "id": "api",
+        "columna": "interfaces",
+        "nombre": "API /api/v1",
+        "detalle": "contrato JSON · OpenAPI en /docs",
+        "modulos": [
+          "relevo.api"
+        ]
+      },
+      {
+        "id": "servicio",
+        "columna": "aplicacion",
+        "nombre": "Servicio",
+        "detalle": "casos de uso: alta, evaluar, agentes",
+        "modulos": [
+          "relevo.servicio",
+          "relevo.app"
+        ]
+      },
+      {
+        "id": "versiones_reglas",
+        "columna": "aplicacion",
+        "nombre": "Versiones de reglas",
+        "detalle": "semilla, borrador, diff, publicar",
+        "modulos": [
+          "relevo.versiones_reglas",
+          "relevo.diff_reglas",
+          "relevo.catalogo",
+          "relevo.reglas"
+        ]
+      },
+      {
+        "id": "monitoreo",
+        "columna": "aplicacion",
+        "nombre": "Monitoreo",
+        "detalle": "PD esperada vs. default observado",
+        "modulos": [
+          "relevo.monitoreo"
+        ]
+      },
+      {
+        "id": "simulador",
+        "columna": "aplicacion",
+        "nombre": "Simulador",
+        "detalle": "el motor con reglas candidatas",
+        "modulos": [
+          "relevo.simulador"
+        ]
+      },
+      {
+        "id": "motor",
+        "columna": "nucleo",
+        "nombre": "motor.evaluar",
+        "detalle": "killers → derivaciones → PD → política",
+        "modulos": [
+          "relevo.motor",
+          "relevo.condiciones",
+          "relevo.dominio"
+        ]
+      },
+      {
+        "id": "consultor",
+        "columna": "nucleo",
+        "nombre": "ConsultorReal",
+        "detalle": "gratuitas en paralelo, pagas a demanda",
+        "modulos": [
+          "relevo.consultor_real",
+          "relevo.consultor",
+          "relevo.fuentes"
+        ]
+      },
+      {
+        "id": "agente_documental",
+        "columna": "nucleo",
+        "nombre": "Agente documental",
+        "detalle": "PDF → campos con confianza",
+        "modulos": [
+          "relevo.lectura_documentos",
+          "relevo.fuentes.documentos"
+        ]
+      },
+      {
+        "id": "agente_informe",
+        "columna": "nucleo",
+        "nombre": "Agente de informe y chat",
+        "detalle": "explica un caso, no decide",
+        "modulos": [
+          "relevo.chat"
+        ]
+      },
+      {
+        "id": "agente_datos",
+        "columna": "nucleo",
+        "nombre": "Agente de datos",
+        "detalle": "interpretar → ejecutar → explicar",
+        "modulos": [
+          "relevo.chat_datos"
+        ]
+      },
+      {
+        "id": "sqlite",
+        "columna": "datos",
+        "nombre": "relevo.sqlite",
+        "detalle": "solicitudes · evaluaciones · snapshots · reglas",
+        "modulos": [
+          "relevo.repositorio"
+        ]
+      },
+      {
+        "id": "padrones",
+        "columna": "datos",
+        "nombre": "Padrones locales",
+        "detalle": "arca · igj · nacimientos .sqlite",
+        "modulos": [
+          "relevo.fuentes.arca",
+          "relevo.fuentes.igj",
+          "relevo.fuentes.nacimientos",
+          "relevo.fuentes.identidad"
+        ]
+      },
+      {
+        "id": "archivos_documentos",
+        "columna": "datos",
+        "nombre": "data/documentos/",
+        "detalle": "archivos subidos por solicitud"
+      },
+      {
+        "id": "cartera",
+        "columna": "datos",
+        "nombre": "Cartera de la entidad",
+        "detalle": "CSV: conversiones, desembolsos, estados",
+        "modulos": [
+          "relevo.cartera"
+        ]
+      },
+      {
+        "id": "repo_config",
+        "columna": "datos",
+        "nombre": "rules/ · modelos/ · config/",
+        "detalle": "semilla de reglas, scorecards, fuentes"
+      },
+      {
+        "id": "bcra",
+        "columna": "externos",
+        "nombre": "API del BCRA",
+        "detalle": "Central de Deudores · cheques · BADLAR",
+        "modulos": [
+          "relevo.fuentes.cendeu",
+          "relevo.fuentes.badlar"
+        ]
+      },
+      {
+        "id": "modelo_ml",
+        "columna": "externos",
+        "nombre": "Servicio del modelo de ML",
+        "detalle": "POST /v1/pd · RELEVO_MODELO_URL",
+        "modulos": [
+          "relevo.fuentes.modelo_ml"
+        ]
+      },
+      {
+        "id": "bureau",
+        "columna": "externos",
+        "nombre": "Bureau comercial",
+        "detalle": "fuente paga (hoy de juguete)",
+        "modulos": [
+          "relevo.fuentes.juguete"
+        ]
+      },
+      {
+        "id": "claude",
+        "columna": "externos",
+        "nombre": "Claude (Haiku)",
+        "detalle": "claude -p o API de Anthropic",
+        "modulos": [
+          "relevo.clientes_claude"
+        ]
+      },
+      {
+        "id": "s3",
+        "columna": "externos",
+        "nombre": "Bucket S3",
+        "detalle": "s3://relevo-motor-scoring/data/"
+      }
+    ],
+    "recorridos": [
+      {
+        "id": "alta",
+        "nombre": "Alta y evaluación desde la pantalla",
+        "descripcion": "El analista carga una solicitud con sus documentos y el motor la evalúa en vivo.",
+        "pasos": [
+          {
+            "desde": "analista",
+            "hacia": "pantallas",
+            "accion": "carga la solicitud",
+            "detalle": "CUIT, segmento, monto, plazo, documentos y consentimiento si es persona humana"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "servicio",
+            "accion": "POST /solicitudes → Servicio.alta",
+            "detalle": "valida el CUIT y exige consentimiento (Ley 25.326); un CUIT mal formado se acepta y lo rechaza el motor"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "archivos_documentos",
+            "accion": "guarda los archivos",
+            "detalle": "data/documentos/<solicitud>/"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "agente_documental",
+            "accion": "extraer_documento por archivo",
+            "detalle": "si el agente falla, la solicitud se da de alta igual y se puede volver a extraer"
+          },
+          {
+            "desde": "agente_documental",
+            "hacia": "claude",
+            "accion": "lee el PDF",
+            "detalle": "devuelve tipo de documento y cada campo con su confianza; el código valida y normaliza"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "guarda solicitud y documentos",
+            "detalle": "tablas solicitudes y documentos"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "versiones_reglas",
+            "accion": "pide las reglas vigentes",
+            "detalle": "del flujo de originación del segmento (flujo.vN)"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "motor",
+            "accion": "evaluar(solicitud, reglas, ConsultorReal)",
+            "detalle": "el almacén de snapshots del consultor es la propia base"
+          },
+          {
+            "desde": "motor",
+            "hacia": "consultor",
+            "accion": "pide variables por fuente",
+            "detalle": "de forma perezosa: la primera vez que una regla usa fuente.variable"
+          },
+          {
+            "desde": "consultor",
+            "hacia": "bcra",
+            "accion": "Central de Deudores, cheques y BADLAR",
+            "detalle": "404 = sin antecedentes (ADR 0003); BADLAR cae al último valor guardado"
+          },
+          {
+            "desde": "consultor",
+            "hacia": "padrones",
+            "accion": "ARCA, IGJ y fecha de nacimiento",
+            "detalle": "snapshots locales, sin red"
+          },
+          {
+            "desde": "consultor",
+            "hacia": "modelo_ml",
+            "accion": "POST /v1/pd",
+            "detalle": "el modelo que decide, el del split y los de sombra (ADR 0010)"
+          },
+          {
+            "desde": "consultor",
+            "hacia": "bureau",
+            "accion": "solo si una regla lo pide",
+            "detalle": "fuente paga: se reutiliza 30 días por solicitud (ADR 0005)"
+          },
+          {
+            "desde": "motor",
+            "hacia": "servicio",
+            "accion": "devuelve la Evaluacion",
+            "detalle": "veredicto, PD, rating, oferta, traza y fuentes no consultadas"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "guarda evaluación y snapshots",
+            "detalle": "crudo + resultado traducido: la evaluación se puede reproducir"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "analista",
+            "accion": "muestra el caso",
+            "detalle": "ficha, flujo de la traza, oferta y veredicto"
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "nombre": "Evaluación por API",
+        "descripcion": "Otro sistema da de alta y evalúa una solicitud sin pasar por las pantallas.",
+        "pasos": [
+          {
+            "desde": "sistema_entidad",
+            "hacia": "api",
+            "accion": "POST /api/v1/evaluaciones",
+            "detalle": "SolicitudEntrada: cuit, segmento, monto, plazo, documentos declarados"
+          },
+          {
+            "desde": "api",
+            "hacia": "servicio",
+            "accion": "Servicio.alta + Servicio.evaluar",
+            "detalle": "el mismo camino que las pantallas"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "versiones_reglas",
+            "accion": "reglas vigentes del flujo",
+            "detalle": ""
+          },
+          {
+            "desde": "servicio",
+            "hacia": "motor",
+            "accion": "evaluar(...)",
+            "detalle": ""
+          },
+          {
+            "desde": "motor",
+            "hacia": "consultor",
+            "accion": "pide variables",
+            "detalle": ""
+          },
+          {
+            "desde": "consultor",
+            "hacia": "bcra",
+            "accion": "consulta en vivo",
+            "detalle": "y el resto de las fuentes que pidan las reglas"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "guarda la evaluación",
+            "detalle": "aparece en el Histórico como las demás"
+          },
+          {
+            "desde": "api",
+            "hacia": "sistema_entidad",
+            "accion": "EvaluacionSalida",
+            "detalle": "veredicto, rating, PD, oferta, traza y versión de reglas"
+          }
+        ]
+      },
+      {
+        "id": "informe",
+        "nombre": "Informe y chat de un caso",
+        "descripcion": "El analista pide al agente que explique una evaluación. Nunca cambia el veredicto.",
+        "pasos": [
+          {
+            "desde": "analista",
+            "hacia": "pantallas",
+            "accion": "pide el informe o hace una pregunta",
+            "detalle": "botón en la pantalla del caso"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "servicio",
+            "accion": "generar_informe / preguntar",
+            "detalle": ""
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "lee la evaluación",
+            "detalle": "traza, variables traducidas de cada fuente y oferta, sin crudos"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "agente_informe",
+            "accion": "redactar_informe / responder",
+            "detalle": ""
+          },
+          {
+            "desde": "agente_informe",
+            "hacia": "claude",
+            "accion": "completar con la evaluación como JSON",
+            "detalle": ""
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "guarda informe o turnos de chat",
+            "detalle": "atados a la evaluación; el chat se guarda solo si hubo respuesta"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "analista",
+            "accion": "muestra el informe en secciones",
+            "detalle": ""
+          }
+        ]
+      },
+      {
+        "id": "resolucion",
+        "nombre": "Resolución de un derivado",
+        "descripcion": "Un caso DERIVAR lo resuelve un analista; la resolución no reemplaza el veredicto.",
+        "pasos": [
+          {
+            "desde": "analista",
+            "hacia": "pantallas",
+            "accion": "aprueba o rechaza con motivo",
+            "detalle": "solo sobre la última evaluación y solo si fue DERIVAR"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "sqlite",
+            "accion": "POST /solicitudes/{id}/resolucion",
+            "detalle": "tabla resoluciones"
+          },
+          {
+            "desde": "pantallas",
+            "hacia": "analista",
+            "accion": "muestra la resolución aparte del veredicto",
+            "detalle": ""
+          }
+        ]
+      },
+      {
+        "id": "chat_datos",
+        "nombre": "Chat with your data",
+        "descripcion": "Una pregunta sobre toda la base: el agente interpreta y explica, el código calcula.",
+        "pasos": [
+          {
+            "desde": "analista",
+            "hacia": "chat_ui",
+            "accion": "pregunta",
+            "detalle": "por ejemplo: ¿qué pasa si rechazo desde el rating D?"
+          },
+          {
+            "desde": "chat_ui",
+            "hacia": "servicio",
+            "accion": "POST /chat/preguntar → preguntar_datos",
+            "detalle": ""
+          },
+          {
+            "desde": "servicio",
+            "hacia": "agente_datos",
+            "accion": "responder(pregunta, historial, datos)",
+            "detalle": ""
+          },
+          {
+            "desde": "agente_datos",
+            "hacia": "claude",
+            "accion": "interpretar",
+            "detalle": "devuelve un Plan JSON de un catálogo cerrado: monitoreo, simulacion, curva, evaluaciones o ninguno"
+          },
+          {
+            "desde": "agente_datos",
+            "hacia": "simulador",
+            "accion": "ejecutar el plan",
+            "detalle": "el código valida el plan y corre el análisis"
+          },
+          {
+            "desde": "simulador",
+            "hacia": "sqlite",
+            "accion": "lee los snapshots guardados",
+            "detalle": "nunca consulta una fuente ni escribe"
+          },
+          {
+            "desde": "simulador",
+            "hacia": "motor",
+            "accion": "evaluar con reglas vigentes y candidatas",
+            "detalle": ""
+          },
+          {
+            "desde": "simulador",
+            "hacia": "cartera",
+            "accion": "default observado",
+            "detalle": "para corregir la PD solo con un O/E significativo"
+          },
+          {
+            "desde": "agente_datos",
+            "hacia": "claude",
+            "accion": "explicar el resultado",
+            "detalle": "el agente no hace cuentas (ADR 0001)"
+          },
+          {
+            "desde": "chat_ui",
+            "hacia": "analista",
+            "accion": "tablas y explicación",
+            "detalle": "las tablas salen de los datos, no del texto del agente"
+          },
+          {
+            "desde": "chat_ui",
+            "hacia": "versiones_reglas",
+            "accion": "opcional: guardar como borrador",
+            "detalle": "POST /chat/borrador; publicar sigue siendo desde Backoffice"
+          }
+        ]
+      },
+      {
+        "id": "monitoreo",
+        "nombre": "Monitoreo de cartera",
+        "descripcion": "Compara la PD con la que se otorgó contra lo que pasó después.",
+        "pasos": [
+          {
+            "desde": "analista",
+            "hacia": "chat_ui",
+            "accion": "abre Monitoreo",
+            "detalle": ""
+          },
+          {
+            "desde": "chat_ui",
+            "hacia": "servicio",
+            "accion": "Servicio.monitoreo",
+            "detalle": ""
+          },
+          {
+            "desde": "servicio",
+            "hacia": "sqlite",
+            "accion": "lee las otorgadas",
+            "detalle": "APROBADO, o DERIVAR resuelta 'aprobar', con oferta"
+          },
+          {
+            "desde": "servicio",
+            "hacia": "monitoreo",
+            "accion": "calcular(...)",
+            "detalle": ""
+          },
+          {
+            "desde": "monitoreo",
+            "hacia": "cartera",
+            "accion": "lee conversión, desembolso y mora",
+            "detalle": "por id de solicitud; la entidad es dueña de esos datos (ADR 0008)"
+          },
+          {
+            "desde": "chat_ui",
+            "hacia": "analista",
+            "accion": "PD esperada vs. default observado",
+            "detalle": "por rating y por modelo, mora temprana y alertas"
+          }
+        ]
+      },
+      {
+        "id": "reglas",
+        "nombre": "Edición y publicación de reglas",
+        "descripcion": "Las reglas viven en la base, versionadas por flujo (ADR 0007).",
+        "pasos": [
+          {
+            "desde": "repo_config",
+            "hacia": "versiones_reglas",
+            "accion": "al arrancar importa la semilla",
+            "detalle": "las versiones de rules/*.yaml que falten, sin pisar ninguna"
+          },
+          {
+            "desde": "politica",
+            "hacia": "backoffice",
+            "accion": "edita el borrador del flujo",
+            "detalle": ""
+          },
+          {
+            "desde": "backoffice",
+            "hacia": "versiones_reglas",
+            "accion": "valida condiciones y calcula cambios",
+            "detalle": "contra el catálogo de variables del flujo; diff semántico contra la vigente"
+          },
+          {
+            "desde": "versiones_reglas",
+            "hacia": "sqlite",
+            "accion": "guarda el borrador",
+            "detalle": "uno por flujo, compartido"
+          },
+          {
+            "desde": "politica",
+            "hacia": "backoffice",
+            "accion": "publica con autor y motivo",
+            "detalle": ""
+          },
+          {
+            "desde": "versiones_reglas",
+            "hacia": "sqlite",
+            "accion": "crea vN+1 y la deja vigente",
+            "detalle": "bloqueo optimista: el borrador tiene que partir de la vigente"
+          }
+        ]
+      },
+      {
+        "id": "datos",
+        "nombre": "Snapshots y datos compartidos",
+        "descripcion": "Los padrones públicos se arman una vez y se comparten por S3.",
+        "pasos": [
+          {
+            "desde": "equipo_datos",
+            "hacia": "padrones",
+            "accion": "arma los snapshots",
+            "detalle": "python -m relevo.fuentes.arca / igj / nacimientos"
+          },
+          {
+            "desde": "equipo_datos",
+            "hacia": "s3",
+            "accion": "scripts/datos_s3.sh subir",
+            "detalle": "nunca borra; relevo.sqlite y los datos personales no se sincronizan"
+          },
+          {
+            "desde": "s3",
+            "hacia": "padrones",
+            "accion": "scripts/datos_s3.sh bajar",
+            "detalle": "en cada máquina del equipo"
+          },
+          {
+            "desde": "s3",
+            "hacia": "cartera",
+            "accion": "baja la cartera",
+            "detalle": "data/cartera/"
+          }
+        ]
+      }
+    ]
+  },
   "configuracion": {
     "archivos": [
       {
