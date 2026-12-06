@@ -20,9 +20,14 @@ El alcance acordado está en [docs/acuerdos-demo-v1.md](docs/acuerdos-demo-v1.md
 
 ### Mapa de la arquitectura
 
-[`docs/arquitectura/arquitectura.html`](docs/arquitectura/arquitectura.html) es un mapa navegable de la app: módulos por capa con sus dependencias, motor, seams, fuentes, base, API, pantallas, agentes, reglas, modelos y ADRs. Se abre con doble clic, sin servidor. Los mismos datos están en [`arquitectura.json`](docs/arquitectura/arquitectura.json).
+[`docs/arquitectura/arquitectura.html`](docs/arquitectura/arquitectura.html) es un mapa navegable de la app, en dos vistas. Se abre con doble clic, sin servidor:
 
-Las dependencias, las líneas, los tests, los ADRs, las versiones de reglas y los modelos se miden del código. El rol de cada módulo y las descripciones están curados en el script. Después de cambiar la estructura, se regenera con:
+- **Arquitectura y flujos**: los componentes que corren o guardan datos (actores, interfaces, aplicación, motor y agentes, datos locales, servicios externos). Al elegir un flujo (alta y evaluación, API, informe, Chat with your data, monitoreo, reglas…) se ilumina su camino con los pasos numerados.
+- **Código y detalle**: los módulos por capa con sus dependencias, motor, seams, fuentes, base, API, pantallas, agentes, reglas, modelos y ADRs.
+
+Los mismos datos están en [`arquitectura.json`](docs/arquitectura/arquitectura.json) (la vista de flujos, en `arquitectura.componentes` y `arquitectura.recorridos`).
+
+Las dependencias, las líneas, los tests, los ADRs, las versiones de reglas y los modelos se miden del código. El rol de cada módulo, los componentes, los flujos y las descripciones están curados en el script, que falla si un flujo nombra un componente que no existe o un componente nombra un módulo que no existe. Después de cambiar la estructura, se regenera con:
 
 ```bash
 python3 scripts/generar_arquitectura.py
