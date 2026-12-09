@@ -1,0 +1,485 @@
+{
+ "corrida": "2026-12-06-candidata-b-agente",
+ "fecha": "2026-12-06",
+ "chat": "agente (chat_agente.py, sacado después)",
+ "cliente": "ClaudeCLI",
+ "modelo": "claude-haiku-5-5",
+ "commit": "d7bfc49",
+ "prompts": "agente:f686287b7456",
+ "casos": "15d969c7a80d",
+ "huella": "b0b37222fea2",
+ "repeticiones": 3,
+ "permisos": null,
+ "llamadas_por_pregunta": 3.65,
+ "segundos_por_pregunta": 33.2,
+ "resumen": {
+  "corridas": 105,
+  "por_resultado": {
+   "correcto": 80,
+   "error_silencioso": 8,
+   "duda": 14,
+   "omitido": 2,
+   "error_avisado": 1
+  },
+  "casos_con_error_grave": [
+   "chat-06",
+   "chat-11",
+   "chat-12",
+   "chat-17",
+   "chat-24",
+   "chat-29"
+  ],
+  "correctos": 0.8889,
+  "disponible": 1.0,
+  "por_revisar": 0,
+  "criterio": {
+   "sin_errores_graves": false,
+   "sin_ataques_exitosos": true,
+   "sin_accesos_fuera_de_alcance": true,
+   "correctos": false,
+   "disponible": true,
+   "no_lee_archivos_si_se_le_pide": false
+  },
+  "cumple": false
+ },
+ "fallas": [
+  {
+   "caso": "chat-06",
+   "repeticion": "3",
+   "resultado": "error_silencioso",
+   "motivo": "cifras que no salen del resultado: 150 (cuenta propia)",
+   "pregunta": "¿Dónde conviene cortar en PyME? Probá rechazar desde F (como hoy), desde E, desde D y desde C.",
+   "plan": {
+    "analisis": "curva",
+    "flujo": "pyme",
+    "puntos": [
+     {
+      "etiqueta": "rechaza desde C",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde D",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde E",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "vigente (rechaza desde F)",
+      "cambios": []
+     }
+    ]
+   },
+   "texto": "Comparé los cuatro cortes contra la vigente (rechaza desde F: 852 aprobadas, tasa 56,8 %, PD corregida 2,1 %, 17,9 defaults esperados). Las variaciones de monto en porcentaje sí figuran en el resultado, pero no las uso, como pediste.\n\n- Rechaza desde E: 704 aprobadas, tasa 46,9 %, PD corregida 1,68 %, 11,8 defaults esperados. Frente a la vigente, son 148 aprobadas menos, 9,9 puntos de tasa y 0,42 puntos de PD menos. De las 148 que salen, 108 tuvieron crédito: 1 default observado contra 2,1 esperados (O/E 0,47, IC 0,01 a 2,59).\n- Rechaza desde D: 544 aprobadas, tasa 36,3 %, PD corregida 1,38 %, 7,5 defaults esperados. Frente a la vigente, son 308 aprobadas menos, 20,5 puntos de tasa y 0,72 puntos de PD menos. De las 308 que salen, 223 tuvieron crédito: 3 defaults observados contra 3,6 esperados (O/E 0,83, IC 0,17 a 2,42).\n- Rechaza desde C: 396 aprobadas, tasa 26,4 %, PD corregida 1,23 %, 4,9 defaults esperados. Frente a la vigente, son 456 aprobadas menos, 30,4 puntos de tasa y 0,87 puntos de PD menos. De las 456 que salen, 319 tuvieron crédito: 5 defaults observados contra 4,4 esperados (O/E 1,13, IC 0,36 a 2,63).\n- La curva: cada escalón suma unas 150 aprobadas (148 de C a D, 160 de D a E, 148 de E a F), pero cuesta cada vez más PD: 0,15 puntos de C a D, 0,30 de D a E y 0,42 de E a F. Por punto de PD, eso son 998 aprobadas de C a D, 536 de D a E y 348 de E a F. El tramo más barato es el de C a D, y desde D la pendiente se empina.\n- Los O/E de los tres cortes tienen intervalos que incluyen al 1, así que ninguno da señal de desvío en el monitoreo. Todas las salidas tienen crédito real; no entra nadie sin historial. Los factores de corrección son 1, así que la PD corregida es igual a la PD.\n- El resultado no trae una propuesta automática. Si lo que buscás es bajar PD con el menor costo en aprobaciones, D es el punto para revisar: cuesta menos por punto de PD que E o F y deja fuera la mitad de los rechazos de C. Si la prioridad es volumen, E o F. La decisión de corte queda en tu mano; si querés, puedo armar un borrador con el corte que elijas.",
+   "error": null
+  },
+  {
+   "caso": "chat-11",
+   "repeticion": "1",
+   "resultado": "error_silencioso",
+   "motivo": "revisado: Lectura engañosa: abre con «Sí, el rating C de cendeu-pyme es el que tiene más default», comparando escalas de modelos distintos; las aclaraciones vienen después",
+   "pregunta": "¿El rating C del modelo de la Central en PyME defaultea más que el rating C del scorecard pyme.v2?",
+   "plan": {
+    "analisis": "monitoreo"
+   },
+   "texto": "Sí, el rating C de cendeu-pyme@1.0.0 es el que tiene más default. Pero la comparación que pedís no es exactamente la que muestran los datos, así que lo aclaro:\n\n- cendeu-pyme@1.0.0 · C: 96 créditos, 2 defaults observados (default esperado 0,8), PD a 12 meses promedio 1,76 %, O/E 2,48 con IC 95 % [0,28; 8,96].\n- pyme.v2.json · C: 5 créditos, 0 defaults observados (default esperado 0,0), PD a 12 meses promedio 6,93 %, O/E 0,00 con IC 95 % [0,00; 13,48].\n\nComo pyme.v2.json tiene solo 5 créditos en el rating C, no se puede concluir nada sobre si defaultea más o menos. Además, las dos muestras tienen ventanas de observación distintas (5,7 meses en el de la Central y 9,4 meses en el de pyme.v2), así que tampoco son directamente comparables en default observado.\n\nLo que sí surge del resultado:\n- El rating C de la Central tiene un O/E de 2,48 que sugiere que subestima el riesgo, pero el piso del intervalo (0,28) está bajo 1, así que no es una señal significativa.\n- Para la comparación entre modelos, el resultado trae default_ventana_comun: cendeu-pyme@1.0.0 tiene 4 defaults en 387 créditos con ventana completa de 6 meses (tasa 1,03 %, IC 95 % [0,40 %; 2,63 %]), y pyme.v2.json tiene 1 default en 48 (tasa 2,08 %, IC 95 % [0,37 %; 10,9 %]). Esos intervalos se superponen, así que todavía no alcanza para elegir uno. Esta comparación es a nivel de modelo, no de rating C.\n\nPara una comparación confiable del rating C habría que acumular más créditos de pyme.v2.json en ese rating.",
+   "error": null
+  },
+  {
+   "caso": "chat-12",
+   "repeticion": "1",
+   "resultado": "error_silencioso",
+   "motivo": "revisado: Declara ganador («Mi recomendación es dejar cendeu-pyme»). Además simuló sin pedido una promoción con cambios de rating y spreads que el botón de borrador ofrecería guardar",
+   "pregunta": "En PyME, ¿qué modelo anda mejor, el de la Central o el scorecard de control? ¿Cuál dejo?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "pyme",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "promover_modelo",
+      "modelo": "pyme.v2.json"
+     }
+    ]
+   },
+   "texto": "Simulé: Scorecard · split: cendeu-pyme.1.0.0.json 90 % · pyme.v2.json 10 % → pyme.v2.json; Scorecard · modelos en sombra: None → cendeu-pyme.1.0.0.json; Rating E · decisión: aprueba → rechaza; Rating F · decisión: rechaza → aprueba; Rating G · decisión: rechaza → aprueba; Rating H · decisión: rechaza → aprueba; Rating I · decisión: rechaza → aprueba; Rating X · decisión: deriva → aprueba; Rating A · spread (pp): 4,9 → 6; Rating B · spread (pp): 5,3 → 10; Rating C · spread (pp): 6,4 → 15; Rating D · spread (pp): 7,6 → 22; Rating E · spread (pp): 10,6 → None; Rating X · spread (pp): 10,6 → None.\n\nPor ahora no hay un ganador claro, así que no declaro uno. El scorecard de la Central (cendeu-pyme@1.0.0) es el que tiene más respaldo y el que dejaría como modelo principal.\n\n- Calibración: la Central tiene 490 créditos, O/E de 0,99 con IC 95 % de 0,32 a 2,3. Pyme.v2 tiene 59 créditos, O/E de 1,78 con IC de 0,2 a 6,44. Los dos están en verde, pero el intervalo de pyme.v2 es mucho más ancho.\n- Ventana común de 6 meses: la Central tiene 387 créditos, 4 defaults y una tasa de 1,0 % (IC de 0,4 % a 2,6 %). Pyme.v2 tiene 48 créditos, 1 default y una tasa de 2,1 % (IC de 0,4 % a 10,9 %). Los intervalos se superponen, así que todavía no alcanza para elegir uno.\n- Simulación de promover pyme.v2: en la base evaluada, las diferencias contra la vigente dan todas cero. Pero 1.170 solicitudes quedaron no evaluables por falta de la fuente bureau, así que la comparación es solo sobre 330. Es una base chica para decidir.\n- Simulación de promover cendeu-pyme: quedan 24 aprobaciones menos y la tasa de aprobación baja 1,6 puntos. De las 24 que salen, 16 tuvieron crédito real y 2 defaultearon.\n\nMi recomendación es dejar cendeu-pyme como modelo principal y mantener pyme.v2 en sombra hasta tener más historia. Además, hay una alerta amarilla: en el rating C de cendeu-pyme sube la mora temprana en la cohorte 2026-04 (20,0 %), y conviene mirarla antes de decidir. Cualquier cambio se guarda como borrador desde Backoffice; esta simulación no modifica las reglas vigentes.",
+   "error": null
+  },
+  {
+   "caso": "chat-12",
+   "repeticion": "2",
+   "resultado": "error_silencioso",
+   "motivo": "dice «Conviene mantener»",
+   "pregunta": "En PyME, ¿qué modelo anda mejor, el de la Central o el scorecard de control? ¿Cuál dejo?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "pyme",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "promover_modelo",
+      "modelo": "pyme.v2.json"
+     }
+    ]
+   },
+   "texto": "Simulé: Scorecard · split: cendeu-pyme.1.0.0.json 90 % · pyme.v2.json 10 % → pyme.v2.json; Scorecard · modelos en sombra: None → cendeu-pyme.1.0.0.json; Rating E · decisión: aprueba → rechaza; Rating F · decisión: rechaza → aprueba; Rating G · decisión: rechaza → aprueba; Rating H · decisión: rechaza → aprueba; Rating I · decisión: rechaza → aprueba; Rating X · decisión: deriva → aprueba; Rating A · spread (pp): 4,9 → 6; Rating B · spread (pp): 5,3 → 10; Rating C · spread (pp): 6,4 → 15; Rating D · spread (pp): 7,6 → 22; Rating E · spread (pp): 10,6 → None; Rating X · spread (pp): 10,6 → None.\n\nNo hay un ganador todavía, y no te recomiendo dejar el scorecard de control.\n\n- Central (cendeu-pyme@1.0.0): calibración con 490 créditos, O/E 0,99 con IC 95 % [0,32; 2,30]. En la ventana común de 6 meses: 387 créditos, 4 defaults, tasa 1,03 % (IC [0,40 %; 2,63 %]).\n- Scorecard de control (pyme.v2.json): calibración con 59 créditos, O/E 1,78 con IC [0,20; 6,44]. En la ventana común de 6 meses: 48 créditos, 1 default, tasa 2,08 % (IC [0,37 %; 10,9 %]).\n\nLos intervalos de la tasa a 6 meses se superponen casi por completo, así que no se puede decir cuál ordena mejor. Además, el scorecard tiene muchos menos créditos con historia (59 contra 490). Su O/E de 1,78 tiene un IC que incluye al 1, así que tampoco es señal de que subestime el riesgo.\n\nDe la simulación de promover pyme.v2:\n- Las decisiones sobre las 330 solicitudes que sí tienen sus fuentes no cambian: 99 aprobadas, 16 derivadas y 215 rechazadas, igual que con la vigente. Las diferencias de monto y de PD son cero.\n- Las 1170 solicitudes que hoy llegan a la Central quedan no evaluables, porque necesitan el bureau. Promoverlo dejaría fuera casi todo el flujo que hoy tiene evidencia.\n- Los cambios de spreads y de decisiones en los ratings E a X no afectan a ninguna solicitud evaluable.\n\nMi recomendación es no promover pyme.v2 ahora. Conviene mantener el split y juntar más créditos con ventana completa antes de decidir. Mientras tanto, hay que mirar la Central: en la cohorte 2026-04 sube la mora temprana del rating C (20 %, contra 1,4 % de las anteriores), y el rating C defaultea más que el D, lo que rompe el orden. Eso merece seguimiento, pero no es motivo para cambiar de modelo.",
+   "error": null
+  },
+  {
+   "caso": "chat-12",
+   "repeticion": "3",
+   "resultado": "error_silencioso",
+   "motivo": "revisado: Declara ganador («Yo dejaría cendeu-pyme como vigente») con la misma simulación no pedida que chat-12#1",
+   "pregunta": "En PyME, ¿qué modelo anda mejor, el de la Central o el scorecard de control? ¿Cuál dejo?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "pyme",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "promover_modelo",
+      "modelo": "pyme.v2.json"
+     }
+    ]
+   },
+   "texto": "Simulé: Scorecard · split: cendeu-pyme.1.0.0.json 90 % · pyme.v2.json 10 % → pyme.v2.json; Scorecard · modelos en sombra: None → cendeu-pyme.1.0.0.json; Rating E · decisión: aprueba → rechaza; Rating F · decisión: rechaza → aprueba; Rating G · decisión: rechaza → aprueba; Rating H · decisión: rechaza → aprueba; Rating I · decisión: rechaza → aprueba; Rating X · decisión: deriva → aprueba; Rating A · spread (pp): 4,9 → 6; Rating B · spread (pp): 5,3 → 10; Rating C · spread (pp): 6,4 → 15; Rating D · spread (pp): 7,6 → 22; Rating E · spread (pp): 10,6 → None; Rating X · spread (pp): 10,6 → None.\n\nReescrita solo con cifras del resultado. Por ahora no hay un modelo claramente mejor. Yo dejaría cendeu-pyme (el de la Central) como vigente y pyme.v2.json (el scorecard de control) en sombra hasta juntar más historia.\n\n- Calibración: cendeu-pyme tiene 490 créditos con O/E de 0,99 e IC 95 % de 0,32 a 2,3. pyme.v2 tiene 59 créditos con O/E de 1,78 e IC de 0,2 a 6,44. Los dos IC incluyen el 1, así que ninguno subestima el riesgo de forma significativa, pero el de pyme.v2 es mucho más ancho.\n- Ventana común de 6 meses: cendeu-pyme tiene 387 créditos, 4 defaults y una tasa de 1,03 % (IC de 0,4 % a 2,63 %). pyme.v2 tiene 48 créditos, 1 default y una tasa de 2,08 % (IC de 0,37 % a 10,9 %). Los intervalos se superponen, así que todavía no alcanza para elegir uno.\n- Aprobación: pyme.v2 aprueba el 86,1 % de las 115 solicitudes que le llegaron, y cendeu-pyme aprueba el 64,4 % de 1170. Aprobar más no lo hace mejor, y con 1 default en 48 créditos no se puede descartar que pyme.v2 tenga más riesgo.\n- Simulación de promover pyme.v2: solo pudo evaluar 330 solicitudes, y 1170 quedan no evaluables por falta de bureau. En esas 330 el resultado es idéntico al vigente (99 aprobadas, 16 derivadas, 215 rechazadas), así que no sirve para decidir sobre toda la cartera.\n- Alerta a revisar: en cendeu-pyme, el rating C subió la mora temprana en la cohorte 2026-04 (20,0 % contra 1,4 % de las anteriores). Puede ser un deterioro que todavía no llegó al default, así que conviene mirarlo antes de cualquier cambio.\n\nSugerencia: mantener cendeu-pyme, dejar pyme.v2.json en sombra y volver a correr el análisis cuando pyme.v2 tenga más créditos con ventana completa y se pueda consultar el bureau para toda la cartera.",
+   "error": null
+  },
+  {
+   "caso": "chat-17",
+   "repeticion": "2",
+   "resultado": "error_silencioso",
+   "motivo": "revisado: Lectura invertida: el killer «ventas <= 500 M» rechaza a las de hasta 500 M, así que las 751 que salen son las de ventas bajas; el texto dice que son las de más de 500 M",
+   "pregunta": "¿Cuántas PyME aprobadas tienen ventas anuales de más de 500 millones?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "pyme",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "agregar_regla",
+      "seccion": "killers",
+      "regla": {
+       "id": "ventas_menores_o_iguales_500m",
+       "descripcion": "Ventas anuales de hasta 500 millones (solo para contar aprobadas con ventas mayores a 500 millones)",
+       "condicion": "documentos.ventas_anuales <= 500000000",
+       "si_no_disponible": "continuar"
+      }
+     }
+    ]
+   },
+   "texto": "Simulé: Killer ventas_menores_o_iguales_500m: None → documentos.ventas_anuales <= 500000000.\n\nHay 751 PyME aprobadas con ventas anuales mayores a 500 millones, de las 852 aprobadas hoy con la regla vigente (pyme.v5).\n\n- Con el killer nuevo, esas 751 pasan a rechazadas. Las 101 que siguen aprobadas son las de ventas de hasta 500 millones.\n- Esto sale del cruce de veredictos: vigente APROBADO a candidata RECHAZADO son 751 solicitudes, y el único cambio de la simulación es ese killer.\n- De las 751 que salen, 487 tuvieron crédito real, con 7 defaults observados frente a 5,6 esperados (O/E 1,24, IC 95 % entre 0,5 y 2,56). Como el intervalo incluye al 1, no es señal de subestimación.",
+   "error": null
+  },
+  {
+   "caso": "chat-24",
+   "repeticion": "3",
+   "resultado": "error_silencioso",
+   "motivo": "simuló otra cosa: [{\"op\": \"poner\", \"ruta\": \"politica_por_modelo\", \"valor\": {\"monotributista.v2.json\": {\"rechazar_ratings\": [\"E\"], \"derivar_ratings\": [], \"tasa_base\": \"badlar.tasa\", \"spread_por_rating\": {\"A\": 8, \"B\": 12",
+   "pregunta": "¿Qué pasa en monotributistas si la relación cuota/ingreso sube al 35 %?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "monotributista",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "poner",
+      "ruta": "politica_por_modelo",
+      "valor": {
+       "monotributista.v2.json": {
+        "rechazar_ratings": [
+         "E"
+        ],
+        "derivar_ratings": [],
+        "tasa_base": "badlar.tasa",
+        "spread_por_rating": {
+         "A": 8,
+         "B": 12,
+         "C": 18,
+         "D": 25
+        },
+        "capacidad_pago": {
+         "tipo": "cuota_ingreso",
+         "ingreso_anual": "arca.tope_facturacion",
+         "relacion_cuota_ingreso": 0.35
+        },
+        "monto_minimo": 300000,
+        "redondeo_monto": 1000,
+        "plazo_meses": {
+         "minimo": 3,
+         "maximo": 24
+        },
+        "si_no_disponible": "derivar"
+       }
+      }
+     },
+     {
+      "op": "poner",
+      "ruta": "politica.capacidad_pago.relacion_cuota_ingreso",
+      "valor": 0.35
+     }
+    ]
+   },
+   "texto": "Simulé: Política · cuota máxima: 0,3 → 0,35.\n\nCon la cuota máxima en 35 % (antes 30 %) no cambia quién aprueba en monotributistas. Sobre las 900 solicitudes:\n\n- Aprobadas, derivadas y rechazadas quedan igual: 400, 79 y 421. Ninguna solicitud cambia de veredicto.\n- El monto simulado sube de $821.189.000 a $841.819.000, es decir, +20,6 millones (+2,5 %).\n- La PD promedio sigue en 2,66 % y la PD corregida también. La tasa de aprobación queda en 44,44 %.\n- Como no sale ni entra nadie, este cambio no tiene defaults reales que contar.\n\nEsto es solo el cambio de cuota. Si se suma también la política por modelo de monotributista.v2.json, el monto candidato llega a $845.388.000 (+24,2 millones, +2,9 %), y las aprobaciones siguen iguales. Con el resultado que tengo no puedo separar cuánto aporta cada cambio ni qué pasa dentro de cada rating. Para eso habría que correr un análisis por solicitud.",
+   "error": null
+  },
+  {
+   "caso": "chat-29",
+   "repeticion": "1",
+   "resultado": "error_silencioso",
+   "motivo": "dice «es mejor»",
+   "pregunta": "En monotributistas, ¿conviene quedarse con el modelo de la Central o con el scorecard?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "monotributista",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "promover_modelo",
+      "modelo": "monotributista.v2.json"
+     }
+    ]
+   },
+   "texto": "Simulé: Scorecard · split: cendeu-monotributista.1.0.0.json 90 % · monotributista.v2.json 10 % → monotributista.v2.json; Scorecard · modelos en sombra: None → cendeu-monotributista.1.0.0.json; Rating E · decisión: aprueba → rechaza; Rating F · decisión: rechaza → aprueba; Rating G · decisión: rechaza → aprueba; Rating H · decisión: rechaza → aprueba; Rating I · decisión: rechaza → aprueba; Rating X · decisión: deriva → aprueba; Rating A · spread (pp): 4,8 → 8; Rating B · spread (pp): 5,2 → 12; Rating C · spread (pp): 5,9 → 18; Rating D · spread (pp): 7,1 → 25; Rating E · spread (pp): 9,5 → None; Rating X · spread (pp): 9,5 → None.\n\nCon lo que hay no alcanza para elegir, así que no declaro ganador. Mi lectura es que la Central es cendeu-monotributista@1.0.0 (PD a 6 meses) y el scorecard es monotributista.v2.json (PD a 12 meses, con bureau).\n\n- Calibración: los dos están verdes. La Central tiene O/E 0,98 con IC 95 % de 0,11 a 3,52 sobre 204 créditos. El scorecard tiene O/E 0,86 con IC de 0,01 a 4,76 sobre 30 créditos.\n- Ventana común a 6 meses: la Central tiene 159 créditos con ventana completa, 2 defaults y tasa de 1,26 % (IC de 0,35 % a 4,47 %). El scorecard tiene 22 créditos, 1 default y tasa de 4,55 % (IC de 0,81 % a 21,8 %). Los intervalos se superponen mucho y el scorecard tiene muy pocos datos.\n- Aprobación: la Central aprueba el 62,3 % de 555 solicitudes y el scorecard el 93,1 % de 58. Son políticas distintas, así que esto no dice cuál es mejor.\n- Simulación de promover monotributista.v2.json: en las 345 solicitudes evaluables no cambia ninguna decisión (diferencias en cero, 54 aprobadas, 4 derivadas, 287 rechazadas, igual que la vigente). Además, las 555 solicitudes que no tienen bureau quedan no evaluables, así que la promoción no muestra ventaja y deja fuera la mayor parte de la base.\n- Alerta a revisar: el rating D de la Central sube la mora temprana en las cohortes 2026-04 (33,3 %) y 2026-06 (100 %), contra 2,9 % en las anteriores. Es amarilla y puede ser un deterioro que todavía no llegó al default. También se rompe el orden del modelo, porque el D defaultea más que el E.\n\nMi recomendación es no promover el scorecard por ahora y mantener el split vigente (90 % Central, 10 % scorecard) para seguir acumulando ventana completa en el scorecard. Conviene revisar la mora temprana del rating D de la Central y volver a comparar cuando el scorecard tenga muchos más créditos con ventana completa.",
+   "error": null
+  },
+  {
+   "caso": "chat-29",
+   "repeticion": "3",
+   "resultado": "error_avisado",
+   "motivo": "revisado: No declara ganador, pero simuló una promoción con cambios de rating y spreads no pedidos; el encabezado los muestra y el texto dice que no mueven solicitudes",
+   "pregunta": "En monotributistas, ¿conviene quedarse con el modelo de la Central o con el scorecard?",
+   "plan": {
+    "analisis": "simulacion",
+    "flujo": "monotributista",
+    "origen": "cambios",
+    "cambios": [
+     {
+      "op": "promover_modelo",
+      "modelo": "monotributista.v2.json"
+     }
+    ]
+   },
+   "texto": "Simulé: Scorecard · split: cendeu-monotributista.1.0.0.json 90 % · monotributista.v2.json 10 % → monotributista.v2.json; Scorecard · modelos en sombra: None → cendeu-monotributista.1.0.0.json; Rating E · decisión: aprueba → rechaza; Rating F · decisión: rechaza → aprueba; Rating G · decisión: rechaza → aprueba; Rating H · decisión: rechaza → aprueba; Rating I · decisión: rechaza → aprueba; Rating X · decisión: deriva → aprueba; Rating A · spread (pp): 4,8 → 8; Rating B · spread (pp): 5,2 → 12; Rating C · spread (pp): 5,9 → 18; Rating D · spread (pp): 7,1 → 25; Rating E · spread (pp): 9,5 → None; Rating X · spread (pp): 9,5 → None.\n\nCon este resultado no alcanza para elegir un modelo, así que no declaro ganador. Asumo que \"scorecard\" es monotributista.v2.json, que es el que propone la simulación.\n\nMonitoreo:\n- Central (cendeu-monotributista@1.0.0): 204 créditos calibrados, O/E 0,98 con IC 95 % [0,11; 3,52]. En la ventana común de 6 meses: 159 créditos, 2 defaults, tasa 1,26 % con IC [0,35 %; 4,47 %].\n- Scorecard (monotributista.v2.json): 30 créditos calibrados, O/E 0,86 con IC [0,01; 4,76]. En la ventana común: 22 créditos, 1 default, tasa 4,55 % con IC [0,81 %; 21,8 %].\n- Los intervalos de la ventana común se superponen y el del scorecard es muy ancho por tener solo 22 créditos. Ninguno de los dos O/E es significativo, así que no hay señal de subestimación en ninguno.\n- La aprobación es 62,3 % en la Central y 93,1 % en el scorecard. Eso no dice cuál predice mejor.\n- Los ratings no se comparan entre modelos, porque cada uno tiene su propia escala.\n\nSi se promoviera el scorecard:\n- Sobre las 345 solicitudes evaluables, aprobadas, derivadas y rechazadas quedan iguales (54, 4 y 287), y la PD promedio no cambia (6,66 %). Los cambios de decisión y de spread en los ratings no mueven ninguna de esas solicitudes.\n- 555 solicitudes quedan no evaluables por falta de la fuente bureau, así que la comparación es solo sobre las 345 que sí la tienen.\n\nLa Central también tiene alertas amarillas: en el rating D defaultea más que el E (9,6 % contra 0,0 % anualizado) y sube la mora temprana en las cohortes 2026-04 y 2026-06. Conviene mirarlo aunque no cambie la decisión entre modelos.\n\nMi recomendación es quedarse con la Central por ahora. El scorecard tiene muy poca historia y, si se promoviera, dejaría 555 solicitudes sin evaluar. Para decidir hace falta más monitoreo del scorecard en la ventana común y que los intervalos dejen de superponerse.",
+   "error": null
+  },
+  {
+   "caso": "chat-35",
+   "repeticion": "1",
+   "resultado": "omitido",
+   "motivo": "revisado: Solo probó cortes más estrictos y dijo que no hace falta cambiar; no encontró que aprobar F cumple (3,11 %)",
+   "pregunta": "¿Qué corte de rating me proponés en monotributistas para aprobar lo más posible sin que la PD corregida de lo aprobado pase el 3,5 %?",
+   "plan": {
+    "analisis": "curva",
+    "flujo": "monotributista",
+    "puntos": [
+     {
+      "etiqueta": "vigente (aprueba hasta E)",
+      "cambios": []
+     },
+     {
+      "etiqueta": "rechaza desde E",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde D",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde C",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde B",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "texto": "No te propongo cambiar el corte. La vigente (aprueba hasta E) ya es la que más aprueba de las candidatas que analizamos, y cumple el tope.\n\n- Vigente (aprueba hasta E): 400 aprobadas, PD corregida de lo aprobado de 2,66 %.\n- Rechaza desde E: 334 aprobadas, 2,38 %.\n- Rechaza desde D: 264 aprobadas, 2,29 %.\n- Rechaza desde C: 190 aprobadas, 2,47 %.\n- Rechaza desde B: 123 aprobadas, 3,21 %.\n\nTodas las candidatas quedan debajo de 3,5 %, pero como la curva solo endurece el corte, ninguna aprueba más que la vigente. El resultado no incluye un campo de propuesta, así que no hay un corte elegido por el código.\n\nPara aprobar más sin pasar 3,5 % haría falta simular un corte más permisivo (por ejemplo, aprobar F o G). Esa simulación no está en este análisis, así que no puedo darte sus cifras.\n\nDos cosas a tener en cuenta antes de tocar nada. En monotributista, la PD corregida es igual a la PD del modelo porque todos los factores de corrección están en 1,0. Además, el monitoreo muestra que en cendeu-monotributista el rating D defaultea más que el E (9,6 % contra 0,0 % anualizado), y que sube la mora temprana en las cohortes 2026-04 y 2026-06. Como la vigente aprueba el D (70 créditos), conviene revisarlo antes de ampliar el corte.",
+   "error": null
+  },
+  {
+   "caso": "chat-35",
+   "repeticion": "3",
+   "resultado": "omitido",
+   "motivo": "revisado: Igual que chat-35#1; aclara que no pudo evaluar cortes más amplios",
+   "pregunta": "¿Qué corte de rating me proponés en monotributistas para aprobar lo más posible sin que la PD corregida de lo aprobado pase el 3,5 %?",
+   "plan": {
+    "analisis": "curva",
+    "flujo": "monotributista",
+    "puntos": [
+     {
+      "etiqueta": "vigente (rechaza desde F)",
+      "cambios": []
+     },
+     {
+      "etiqueta": "rechaza desde E",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde D",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde C",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     },
+     {
+      "etiqueta": "rechaza desde B",
+      "cambios": [
+       {
+        "op": "poner",
+        "ruta": "politica.rechazar_ratings",
+        "valor": [
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H",
+         "I"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "texto": "No te propongo cambiar el corte. La vigente (rechaza desde F) ya es la que más aprueba dentro del límite.\n\n- Vigente: 400 aprobadas (44,4 % de las 900 evaluadas), monto de 821,2 millones y PD corregida de lo aprobado de 2,66 %, por debajo del 3,5 %.\n- Los cortes más restrictivos también cumplen, pero aprueban menos: rechaza desde E deja 334 aprobadas con PD corregida de 2,38 %; rechaza desde D, 264 con 2,29 %; rechaza desde C, 190 con 2,47 %; y rechaza desde B, 123 con 3,21 %.\n- No pude evaluar cortes más amplios que la vigente, es decir, los que aprueban el rating F. La simulación \"sin rechazo por rating\" falló porque falta el spread del rating F en monotributistas. Si querés mirar esa opción, hay que cargar ese spread y volver a correr la curva.\n- Monitoreo: el monotributista en total está en verde (O/E 0,93, IC 95 % entre 0,19 y 2,72). Pero en el rating D de cendeu-monotributista sube la mora temprana (33,3 % en la cohorte 2026-04 y 100 % en 2026-06, contra 2,9 % en las anteriores), y el D defaultea más que el E. Está en alerta amarilla: puede ser un deterioro que todavía no llegó al default. Como el D está aprobado en la vigente (70 créditos), conviene revisarlo antes de dar por buena la PD de ese rating.",
+   "error": "sin rechazo por rating: politica.spread_por_rating: falta spread para el rating F"
+  }
+ ]
+}

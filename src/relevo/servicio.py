@@ -24,7 +24,15 @@ from typing import Any
 import httpx
 import yaml
 
-from relevo import chat, chat_datos, identificacion, lectura_documentos, monitoreo, simulador, topes_monotributo
+from relevo import (
+    chat,
+    chat_datos,
+    identificacion,
+    lectura_documentos,
+    monitoreo,
+    simulador,
+    topes_monotributo,
+)
 from relevo.cartera import HORIZONTE_MESES, CarteraInvalida, FuenteDeCartera, RegistroCartera
 from relevo.catalogo import catalogo, flujo_de_originacion, flujos
 from relevo.clientes_claude import ClienteClaude, SinAgente
@@ -242,7 +250,9 @@ class Servicio:
 
     def preguntar_datos(self, historial: Sequence[Mapping[str, Any]], pregunta: str) -> chat_datos.Respuesta:
         """Responde una pregunta sobre la base. ``historial`` son los turnos previos (rol, texto y
-        el pedido que resolvió cada respuesta): la conversación no se guarda, vive en la pantalla."""
+        el pedido que resolvió cada respuesta): la conversación vive en la pantalla. Cada pregunta y su
+        respuesta quedan en ``consultas_chat`` de la base de trabajo, que no se sincroniza (ver
+        docs/agentes/chat-datos/ficha.md, "Registro de uso")."""
         pregunta = pregunta.strip()
         if not pregunta:
             raise SolicitudInvalida("la pregunta está vacía")
@@ -250,7 +260,19 @@ class Servicio:
             chat_datos.Turno(str(t["rol"]), str(t["texto"]), t.get("plan") if isinstance(t.get("plan"), dict) else None)
             for t in historial
         ]
-        return chat_datos.responder(pregunta, turnos, self, self.cliente_claude)
+        inicio = time.monotonic()
+        respuesta = chat_datos.responder(pregunta, turnos, self, self.cliente_claude)
+        self.repositorio.registrar_consulta_chat(
+            pregunta=pregunta,
+            turnos_previos=len(turnos),
+            plan=respuesta.plan.a_dict(),
+            texto=respuesta.texto,
+            error=respuesta.error,
+            aviso=respuesta.aviso,
+            segundos=round(time.monotonic() - inicio, 1),
+            prompts=chat_datos.huella_prompts(),
+        )
+        return respuesta
 
     def flujos(self) -> dict[str, str]:
         return {id: flujo.nombre for id, flujo in flujos().items()}
@@ -267,6 +289,9 @@ class Servicio:
             f"Flujo {flujo} ({flujos()[flujo].nombre}), reglas vigentes {reglas.id} ({borrador}):\n{contenido}\n"
             f"Catálogo de variables de {flujo}:\n{variables}"
         )
+
+    def contenido_reglas(self, flujo: str) -> dict[str, Any]:
+        return self.versiones.contenido(flujo)
 
     def simular(
         self, flujo: str, origen: str, operaciones: Sequence[Mapping], version: int | None = None

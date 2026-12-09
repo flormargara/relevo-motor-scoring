@@ -5,7 +5,7 @@ repositorio. Mientras viven acá, estas reglas mantienen la frontera para que ex
 después sea mecánico:
 
 - ``lectura_documentos`` no importa nada de Relevo salvo el seam ``clientes_claude``.
-- El chat son ``chat``, ``chat_datos``, ``monitoreo`` y ``simulador``. Fuera de ellos, solo
+- El chat son ``chat``, ``chat_datos``, ``cifras``, ``monitoreo`` y ``simulador``. Fuera de ellos, solo
   los importa la capa que compone la app (``servicio`` y ``app``).
 """
 
@@ -18,7 +18,13 @@ import relevo
 
 RAIZ = Path(relevo.__file__).parent
 COMPOSICION = {"relevo.servicio", "relevo.app"}
-CHAT = {"relevo.chat", "relevo.chat_datos", "relevo.monitoreo", "relevo.simulador"}
+CHAT = {
+    "relevo.chat",
+    "relevo.chat_datos",
+    "relevo.cifras",
+    "relevo.monitoreo",
+    "relevo.simulador",
+}
 
 
 def _modulo(archivo: Path) -> str:

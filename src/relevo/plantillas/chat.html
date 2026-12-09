@@ -52,6 +52,12 @@
       quien.className = "suave";
       quien.textContent = turno.rol === "analista" ? "Analista" : "Agente";
       div.append(quien, document.createTextNode(turno.texto));
+      if (turno.aviso) {
+        const aviso = document.createElement("div");
+        aviso.className = "aviso";
+        aviso.textContent = `${turno.aviso}. Revisalas contra la tabla.`;
+        div.append(aviso);
+      }
       if (turno.tabla) {
         const tabla = document.createElement("div");
         tabla.className = "tabla";
@@ -118,7 +124,7 @@
         });
         const datos = await r.json();
         if (!r.ok) throw new Error(datos.error || "no se pudo responder");
-        const respuesta = { rol: "agente", texto: datos.respuesta, plan: datos.plan, tabla: datos.tabla, borrador: datos.borrador };
+        const respuesta = { rol: "agente", texto: datos.respuesta, aviso: datos.aviso, plan: datos.plan, tabla: datos.tabla, borrador: datos.borrador };
         mostrar(respuesta);
         historial.push({ rol: "analista", texto: pregunta }, respuesta);
         guardar();
