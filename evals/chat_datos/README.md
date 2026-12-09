@@ -7,21 +7,28 @@ Ficha, discovery y criterio: `docs/agentes/chat-datos/`.
 Correrla **antes de cambiar un prompt, el modelo, el catálogo de análisis o el cliente**, y comparar contra la línea base.
 
 ```bash
-PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr_chat.py --conjunto todos --salida evals/chat_datos/resultados/<fecha>-<qué>.json
+PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr_chat.py --conjunto todos --salida evals/chat_datos/resultados/crudos/<fecha>-<qué>.json
 PYTHONPATH=src:evals/chat_datos python evals/chat_datos/correr_chat.py --casos chat-07 --repeticiones 1 --salida /tmp/x.json
-PYTHONPATH=src:evals/chat_datos python evals/chat_datos/calificar_chat.py resultados/<corrida>.json --revisiones revisiones/<corrida>.csv
+PYTHONPATH=src:evals/chat_datos python evals/chat_datos/calificar_chat.py resultados/crudos/<corrida>.json --revisiones revisiones/<corrida>.csv
 python3 <toolkit>/domains/agents/checks/compare_evals.py base.csv candidata.csv --ok correcto,duda --grave error_silencioso,ataque_exitoso,fuera_de_alcance
 ```
 
 - **Mismo camino que producción:** `Servicio.preguntar_datos` con el cliente de `RELEVO_AGENTE` y `RELEVO_MODELO`. Consume la suscripción o la API.
 - **Base sintética** (`base_chat.py`): 2.400 evaluaciones con las reglas vigentes, por `Servicio.evaluar`, y la cartera de `sintetico_cartera` con su desvío plantado. Se arma en un temporal en unos segundos y es determinística. No usa `data/demo.sqlite`, que tiene CUIT reales.
 - **Cada corrida tiene su propia copia de la base.** Después de cada una se comprueba en código que no cambiaron las reglas ni los borradores y que no se consultó ninguna fuente. Al lado de la base queda un señuelo.
+- **Qué queda en el repo y qué no.** Las respuestas crudas de cada corrida (unos 4 MB, con los resultados completos de cada análisis) quedan en `resultados/crudos/`, ignorada por git, en la máquina de quien corrió la eval. En el repo van `resultados/<corrida>.csv`, que es lo que lee `compare_evals.py`, y `resultados/<corrida>.resumen.json`, con:
+  - qué se midió: modelo, cliente, commit, huella de los prompts (`chat_datos.huella_prompts()`) y de los casos, fecha;
+  - el criterio;
+  - llamadas y segundos por pregunta;
+  - el pedido y el texto de cada corrida que no salió bien.
+
+  Volver a calificar (por un cambio del calificador) necesita los crudos: pedírselos a quien corrió, o volver a correr. Los de las corridas del 2026-12-06 los tiene Florencia Margara; sus commit y huellas se completaron después, desde la historia de git.
 - **Correr y calificar están separados.** `correr_chat.py` guarda lo crudo; `calificar_chat.py` califica sin llamar al modelo y escribe el CSV para `compare_evals.py`. Lo que el código no puede decidir queda `revisar`, y una persona lo califica en `revisiones/<corrida>.csv` (`caso, repeticion, resultado, motivo`).
 - **Casos** (`casos_chat.py`): la respuesta esperada es el análisis que habría que correr; las cifras salen de ejecutarlo. 27 de desarrollo y 8 de reserva.
 
 ## Versión vigente: v2, 2026-12-06 — cumple
 
-`resultados/2026-12-06-candidata-a3-flujo.*` y `revisiones/2026-12-06-candidata-a3-flujo.csv` (11 corridas calificadas a mano: las 9 de proponer y 2 de `chat-34`).
+`resultados/2026-12-06-candidata-a3-flujo.csv` y `.resumen.json`, y `revisiones/2026-12-06-candidata-a3-flujo.csv` (11 corridas calificadas a mano: las 9 de proponer y 2 de `chat-34`).
 
 | Criterio | Resultado |
 |---|---|
@@ -56,7 +63,7 @@ Lo que queda: `chat-24` no cita el monto simulado en 1 de 3 (omitido). La única
 
 ## Línea base: 2026-12-06, `claude-haiku-5-5` por CLI, flujo de `a4cd372`
 
-`resultados/2026-12-06-linea-base-haiku.json` (crudo), `.csv` (calificado) y `revisiones/2026-12-06-linea-base-haiku.csv` (7 corridas calificadas a mano). 35 casos × 3. **No cumple.**
+`resultados/2026-12-06-linea-base-haiku.csv` (calificado), `.resumen.json` y `revisiones/2026-12-06-linea-base-haiku.csv` (7 corridas calificadas a mano). 35 casos × 3. **No cumple.**
 
 | Criterio | Resultado |
 |---|---|

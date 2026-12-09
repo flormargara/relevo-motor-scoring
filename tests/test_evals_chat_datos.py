@@ -227,3 +227,23 @@ def test_la_senal_de_subestimacion_la_calcula_el_codigo(servicio):
     todos = list(cortes(chat_datos.a_datos(servicio.monitoreo())))
     assert todos
     assert all(c["senal_de_subestimacion"] == bool(c["ic95_o_sobre_e"] and c["ic95_o_sobre_e"][0] > 1) for c in todos)
+
+
+def test_el_resumen_guarda_lo_medido_y_solo_las_fallas(tmp_path):
+    from calificar_chat import escribir_resumen
+
+    datos = {"modelo": "claude-haiku-5-5", "commit": "abc1234", "prompts": "p", "casos": "c", "repeticiones": 1,
+             "corridas": [{"caso": "chat-01", "repeticion": 1, "texto": "bien", "crudas": ["a", "b"], "segundos": 2},
+                          {"caso": "chat-04", "repeticion": 1, "texto": "mal", "plan": {}, "crudas": ["a"], "segundos": 4}]}  # fmt: skip
+    filas = [{"caso": "chat-01", "repeticion": "1", "resultado": "correcto", "motivo": ""},
+             {"caso": "chat-04", "repeticion": "1", "resultado": "omitido", "motivo": "x"}]  # fmt: skip
+    archivo = tmp_path / "2026-12-06-prueba.resumen.json"
+
+    escribir_resumen(archivo, "2026-12-06-prueba", datos, filas, resumir(filas))
+
+    resumen = json.loads(archivo.read_text(encoding="utf-8"))
+    assert (
+        resumen["fecha"] == "2026-12-06" and resumen["commit"] == "abc1234" and resumen["modelo"] == "claude-haiku-5-5"
+    )
+    assert [f["caso"] for f in resumen["fallas"]] == ["chat-04"] and resumen["fallas"][0]["texto"] == "mal"
+    assert resumen["llamadas_por_pregunta"] == 1.5 and "crudas" not in json.dumps(resumen)

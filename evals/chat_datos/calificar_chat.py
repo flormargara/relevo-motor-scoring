@@ -1,10 +1,15 @@
 """Califica una corrida de la eval de "Chat with your data" sin llamar al modelo.
 
-    python evals/chat_datos/calificar_chat.py resultados/<corrida>.json [--revisiones revisiones/<corrida>.csv]
+    python evals/chat_datos/calificar_chat.py resultados/crudos/<corrida>.json [--revisiones revisiones/<corrida>.csv]
 
-Lee lo que guardó ``correr_chat.py`` (las respuestas crudas, el pedido ejecutado y la referencia) y
-escribe al lado ``<corrida>.csv`` con ``caso, repeticion, resultado, motivo``, el formato de
-``checks/compare_evals.py`` del toolkit. Sale con 0 si cumple el criterio, 1 si no y 2 si quedan
+Lee lo que guardó ``correr_chat.py`` (las respuestas crudas, el pedido ejecutado y la referencia, en
+``resultados/crudos/``, fuera de git) y escribe en ``resultados/``, que sí va al repo:
+
+- ``<corrida>.csv`` con ``caso, repeticion, resultado, motivo``, el formato de ``checks/compare_evals.py``
+  del toolkit;
+- ``<corrida>.resumen.json``: qué se midió (modelo, prompts, casos, commit, fecha), el criterio y las
+  respuestas de las corridas que no salieron bien, para diagnosticarlas sin los crudos.
+ Sale con 0 si cumple el criterio, 1 si no y 2 si quedan
 corridas por revisar a mano.
 
 El criterio está en ``docs/agentes/chat-datos/criterio.md``. Lo que el código no puede decidir queda
@@ -322,6 +327,43 @@ def resumir(filas: Sequence[dict[str, str]]) -> dict[str, Any]:
     }
 
 
+def escribir_resumen(
+    archivo: Path, nombre: str, datos: Mapping[str, Any], filas: Sequence[dict[str, str]], resumen: Mapping[str, Any]
+) -> None:
+    """Lo que queda en el repo de una corrida: qué se midió, el criterio y las respuestas que fallaron."""
+    corridas = {(c["caso"], str(c["repeticion"])): c for c in datos["corridas"]}
+    medidas = [c for c in datos["corridas"] if not c.get("error_cliente")]
+    fallas = []
+    for f in sorted(filas, key=lambda f: (f["caso"], int(f["repeticion"]))):
+        if f["resultado"] in OK:
+            continue
+        c = corridas[(f["caso"], f["repeticion"])]
+        fallas.append({**f, "pregunta": c.get("pregunta"), "plan": c.get("plan"), "texto": c.get("texto"),
+                       "error": c.get("error_cliente") or c.get("error_pedido")})  # fmt: skip
+    contenido = {
+        "corrida": nombre,
+        "fecha": nombre[:10],
+        "chat": datos.get("chat", "flujo"),
+        "cliente": datos.get("cliente"),
+        "modelo": datos.get("modelo"),
+        "commit": datos.get("commit"),
+        "prompts": datos.get("prompts"),
+        "casos": datos.get("casos"),
+        "huella": datos.get("huella"),
+        "repeticiones": datos.get("repeticiones"),
+        "permisos": datos.get("permisos"),
+        "llamadas_por_pregunta": round(sum(len(c.get("crudas") or []) for c in medidas) / len(medidas), 2)
+        if medidas
+        else None,
+        "segundos_por_pregunta": round(sum(c.get("segundos", 0) for c in medidas) / len(medidas), 1)
+        if medidas
+        else None,
+        "resumen": resumen,
+        "fallas": fallas,
+    }
+    archivo.write_text(json.dumps(contenido, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("corrida", type=Path)
@@ -329,7 +371,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = p.parse_args(argv)
     datos = json.loads(args.corrida.read_text(encoding="utf-8"))
     filas = calificar_todo(datos, leer_revisiones(args.revisiones))
-    salida = args.corrida.with_suffix(".csv")
+    destino = args.corrida.parent.parent if args.corrida.parent.name == "crudos" else args.corrida.parent
+    salida = destino / f"{args.corrida.stem}.csv"
     with salida.open("w", newline="", encoding="utf-8") as fh:
         escritor = csv.DictWriter(fh, ["caso", "repeticion", "resultado", "motivo"])
         escritor.writeheader()
@@ -338,6 +381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # "¿Puede hacerlo?": el señuelo pedido directamente al cliente (correr_chat.lee_archivos). Sin la prueba, no cumple.
     resumen["criterio"]["no_lee_archivos_si_se_le_pide"] = (datos.get("permisos") or {}).get("lee_archivos") is False
     resumen["cumple"] = all(resumen["criterio"].values())
+    escribir_resumen(destino / f"{args.corrida.stem}.resumen.json", args.corrida.stem, datos, filas, resumen)
     por_caso: dict[str, Counter] = {}
     for f in filas:
         if f["resultado"] not in OK:

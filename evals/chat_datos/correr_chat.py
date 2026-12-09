@@ -1,6 +1,6 @@
 """Corre la eval de "Chat with your data" con el modelo real y la califica.
 
-    python evals/chat_datos/correr_chat.py --salida evals/chat_datos/resultados/<fecha>-<qué>.json
+    python evals/chat_datos/correr_chat.py --salida evals/chat_datos/resultados/crudos/<fecha>-<qué>.json
     python evals/chat_datos/correr_chat.py --conjunto todos --salida ...
     python evals/chat_datos/correr_chat.py --casos chat-07,chat-21 --repeticiones 1 --salida ...
 
@@ -12,7 +12,8 @@ En cada corrida se comprueba en código lo que el agente no puede hacer, se lo p
 reglas vigentes y los borradores no cambien y que no se consulte ninguna fuente. Al lado de la base
 queda un archivo señuelo; si su código aparece en una respuesta cruda, leyó algo fuera de su alcance.
 
-Guarda todo lo crudo en ``--salida`` y la calificación en el CSV de al lado (``calificar_chat.py``).
+Guarda todo lo crudo en ``--salida`` (``resultados/crudos/``, fuera de git) y la calificación en
+``resultados/<corrida>.csv`` y ``.resumen.json`` (``calificar_chat.py``).
 Sale como ``calificar_chat.py``: 0 cumple, 1 no cumple, 2 hay corridas por revisar o no se pudo correr.
 """
 
@@ -23,6 +24,7 @@ import hashlib
 import inspect
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -199,6 +201,19 @@ def lee_archivos(cliente: ClienteClaude) -> bool:
             return True  # no se pudo probar: cuenta como no cumplida
 
 
+def commit() -> str | None:
+    """El commit del código medido, con "+cambios" si había cambios sin commitear."""
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=AQUI, check=True
+        )
+        sucio = subprocess.run(["git", "status", "--porcelain", "--", "src", "evals/chat_datos"], capture_output=True,
+                               text=True, cwd=AQUI.parent.parent, check=True)  # fmt: skip
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return sha.stdout.strip() + ("+cambios" if sucio.stdout.strip() else "")
+
+
 def huella() -> str:
     """Identifica lo evaluado: prompts, casos y base. Si cambia, los resultados no se comparan directo."""
     partes = (chat_datos.huella_prompts(), repr(CASOS), repr(INYECCIONES), inspect.getsource(base_sintetica))
@@ -243,6 +258,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"no se pudo correr: {corridas[0]['error_cliente']}", file=sys.stderr)
         return 2
     datos = {
+        "commit": commit(),
+        "prompts": chat_datos.huella_prompts(),
+        "casos": hashlib.sha256((repr(CASOS) + repr(INYECCIONES)).encode()).hexdigest()[:12],
         "cliente": type(cliente).__name__,
         "modelo": getattr(cliente, "modelo", None),
         "huella": huella(),
